@@ -13,7 +13,7 @@ export function accountSummary(account: string): AccountSummary | null {
   if (!a) return null;
   return {
     ...a,
-    counts: repo.getCounts(account),
+    counts: { ...repo.getCounts(account), ...repo.getTranscriptionCounts(account) },
     job: jobManager.get(account),
     transcribe: transcribeRunner.get(account),
   };

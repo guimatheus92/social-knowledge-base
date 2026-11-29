@@ -85,6 +85,10 @@ export interface Counts {
   notedVideos: number;
   /** Note-only videos: noted but their media was freed (read + no file on disk). */
   notesOnly: number;
+}
+
+/** Transcription counts (read from the transcripts folder) — only where a screen shows them. */
+export interface TranscriptionCounts {
   /** Downloaded videos with no transcript yet (what transcribe_gpu.py would still do). */
   untranscribedVideos: number;
 }
@@ -133,9 +137,9 @@ export interface JobSnapshot {
   recentLog: string[];
 }
 
-/** Per-account summary returned by GET /api/accounts. */
+/** Per-account summary returned by every /api/accounts response (server/accountSummary.ts). */
 export interface AccountSummary extends Account {
-  counts: Counts;
+  counts: Counts & TranscriptionCounts;
   job: JobSnapshot | null;
   /** Latest transcription run this server session (null = none). */
   transcribe: TranscribeJobStatus | null;

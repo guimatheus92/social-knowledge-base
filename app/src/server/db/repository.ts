@@ -1,11 +1,12 @@
 /** Repository: all SQLite manifest queries (single writer = Node). */
-import { writeFileSync, existsSync, readdirSync } from "node:fs";
+import { writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DOWNLOADS, MANIFESTS } from "@/server/paths";
 import { openDb, isDeleting } from "@/server/db/sqlite";
 import type {
   Account,
   Counts,
+  TranscriptionCounts,
   Item,
   ItemStatus,
   MediaType,
@@ -302,7 +303,6 @@ export function getCounts(account: string): Counts {
     unnotedVideos: 0,
     notedVideos: 0,
     notesOnly: 0,
-    untranscribedVideos: 0,
   };
   for (const r of rows) {
     const n = num(r.n);
@@ -332,8 +332,28 @@ export function getCounts(account: string): Counts {
     )
     .get() as { n: number } | undefined;
   counts.notesOnly = num(noteOnlyRow?.n);
-  counts.untranscribedVideos = pendingTranscriptionIds(account).length;
   return counts;
+}
+
+// ponytail: keyed by the folder's mtime (a new .txt bumps it). On a filesystem that doesn't
+// bump a folder's mtime (some network shares) counts lag until the next change — drop the cache there.
+const transcriptListing = new Map<string, { mtimeMs: number; ids: Set<string> }>();
+
+/** Post ids that have `downloads/<account>/transcripts/<id>.txt`; lists the folder only when it changed. */
+function transcribedIds(account: string): Set<string> {
+  const dir = join(DOWNLOADS, account, "transcripts");
+  let mtimeMs: number;
+  try {
+    mtimeMs = statSync(dir).mtimeMs;
+  } catch {
+    transcriptListing.delete(account); // no folder yet → nothing transcribed
+    return new Set();
+  }
+  const hit = transcriptListing.get(account);
+  if (hit?.mtimeMs === mtimeMs) return hit.ids;
+  const ids = new Set(readdirSync(dir).filter((f) => f.endsWith(".txt")).map((f) => f.slice(0, -4)));
+  transcriptListing.set(account, { mtimeMs, ids });
+  return ids;
 }
 
 /**
@@ -341,12 +361,16 @@ export function getCounts(account: string): Counts {
  * downloaded (not yet noted) videos without `downloads/<account>/transcripts/<id>.txt`.
  */
 export function pendingTranscriptionIds(account: string): string[] {
-  const dir = join(DOWNLOADS, account, "transcripts");
-  const done = new Set(existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".txt")) : []);
+  const done = transcribedIds(account);
   const rows = openDb(account)
     .prepare("SELECT post_id FROM item WHERE media_type = 'video' AND status = 'downloaded'")
     .all() as { post_id: string }[];
-  return rows.map((r) => r.post_id).filter((id) => !done.has(`${id}.txt`));
+  return rows.map((r) => r.post_id).filter((id) => !done.has(id));
+}
+
+/** Transcription counts — only for screens that show them (the profile card), not /disk or /stats. */
+export function getTranscriptionCounts(account: string): TranscriptionCounts {
+  return { untranscribedVideos: pendingTranscriptionIds(account).length };
 }
 
 /** Predicate-only filters (membership, not order/page) shared by the listers below. */
@@ -465,7 +489,7 @@ export function exportJson(account: string): string {
     save_path: acc?.savePath ?? null,
     last_synced_at: acc?.lastSyncedAt ?? null,
     elapsed_seconds: acc?.elapsedSeconds ?? 0,
-    counts: getCounts(account),
+    counts: { ...getCounts(account), ...getTranscriptionCounts(account) },
     videos,
   };
   const path = join(MANIFESTS, `${account}.json`);

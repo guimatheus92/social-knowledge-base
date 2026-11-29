@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ProcessingSteps } from "@/components/account/ProcessingSteps";
-import type { AccountSummary, Counts } from "@/lib/types";
+import type { AccountSummary } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
   api: {
@@ -15,7 +15,7 @@ vi.mock("@/lib/api", () => ({
   },
 }));
 
-function summary(counts: Partial<Counts>): AccountSummary {
+function summary(counts: Partial<AccountSummary["counts"]>): AccountSummary {
   return {
     account: "acme",
     counts: { unnotedVideos: 255, notedVideos: 0, untranscribedVideos: 255, ...counts },

@@ -8,11 +8,27 @@ const ROOT = vi.hoisted(() => {
   return dir;
 });
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { getCounts, markRead, pendingTranscriptionIds, upsertAccount, upsertItem } from "@/server/db/repository";
+// Real fs, with readdirSync observable (to prove the transcripts listing is cached).
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, readdirSync: vi.fn(fs.readdirSync) };
+});
+
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  getCounts,
+  getTranscriptionCounts,
+  markRead,
+  pendingTranscriptionIds,
+  upsertAccount,
+  upsertItem,
+} from "@/server/db/repository";
 import { closeAll } from "@/server/db/sqlite";
 
 const ACC = "ttest";
+const TDIR = `${ROOT}/downloads/${ACC}/transcripts`;
+const transcriptReads = () =>
+  vi.mocked(readdirSync).mock.calls.filter((c) => String(c[0]).replace(/\\/g, "/").endsWith("/transcripts")).length;
 afterAll(() => closeAll());
 
 describe("pendingTranscriptionIds", () => {
@@ -27,9 +43,29 @@ describe("pendingTranscriptionIds", () => {
     // No transcripts dir yet → every downloaded video is pending.
     expect(pendingTranscriptionIds(ACC).sort()).toEqual(["a", "b", "c"]);
 
-    mkdirSync(`${ROOT}/downloads/${ACC}/transcripts`, { recursive: true });
-    writeFileSync(`${ROOT}/downloads/${ACC}/transcripts/a.txt`, ""); // silent clips get an empty .txt too
+    mkdirSync(TDIR, { recursive: true });
+    writeFileSync(`${TDIR}/a.txt`, ""); // silent clips get an empty .txt too
     expect(pendingTranscriptionIds(ACC).sort()).toEqual(["b", "c"]);
-    expect(getCounts(ACC).untranscribedVideos).toBe(2);
+    expect(getTranscriptionCounts(ACC).untranscribedVideos).toBe(2);
+  });
+
+  it("re-reads the transcripts folder only when it changes (5 s polls stay cheap)", () => {
+    pendingTranscriptionIds(ACC); // warm
+    const before = transcriptReads();
+    pendingTranscriptionIds(ACC);
+    getTranscriptionCounts(ACC);
+    expect(transcriptReads()).toBe(before); // unchanged folder → no listing
+
+    writeFileSync(`${TDIR}/b.txt`, ""); // a video got transcribed → the folder changed
+    expect(pendingTranscriptionIds(ACC)).toEqual(["c"]);
+    expect(transcriptReads()).toBe(before + 1);
+  });
+
+  it("screens that don't show it don't pay for it: getCounts never lists the folder", () => {
+    const before = transcriptReads();
+    writeFileSync(`${TDIR}/c.txt`, "");
+    getCounts(ACC);
+    expect(transcriptReads()).toBe(before);
+    expect(getCounts(ACC)).not.toHaveProperty("untranscribedVideos");
   });
 });
