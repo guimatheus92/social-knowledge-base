@@ -91,6 +91,8 @@ export interface Counts {
 export interface TranscriptionCounts {
   /** Downloaded videos with no transcript yet (what transcribe_gpu.py would still do). */
   untranscribedVideos: number;
+  /** Of those, the ones the last finished run failed on (recorded in the manifest; survive a restart). */
+  transcribeFailedVideos: number;
 }
 
 /* ---- Job types (shared server↔UI; no runtime) ---- */

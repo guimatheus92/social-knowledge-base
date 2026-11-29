@@ -28,14 +28,15 @@ export function openDb(account: string): DatabaseSync {
   db.exec(SCHEMA);
   // Idempotent column migrations: upgrade manifests created before a column
   // existed. New databases already get these from SCHEMA above.
-  for (const col of [
-    "estimated_total INTEGER",
-    "network TEXT NOT NULL DEFAULT 'instagram'",
-    "note_language TEXT",
-    "category TEXT",
+  for (const [table, col] of [
+    ["account", "estimated_total INTEGER"],
+    ["account", "network TEXT NOT NULL DEFAULT 'instagram'"],
+    ["account", "note_language TEXT"],
+    ["account", "category TEXT"],
+    ["item", "transcribe_failed_at TEXT"],
   ]) {
     try {
-      db.exec(`ALTER TABLE account ADD COLUMN ${col}`);
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`);
     } catch {
       /* column already exists */
     }

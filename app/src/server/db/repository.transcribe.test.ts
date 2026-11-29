@@ -69,3 +69,21 @@ describe("pendingTranscriptionIds", () => {
     expect(getCounts(ACC)).not.toHaveProperty("untranscribedVideos");
   });
 });
+
+describe("recorded transcription failures (survive a restart: they live in the manifest)", () => {
+  it("a recorded failure counts only while the video is still untranscribed; a later success clears it", async () => {
+    const { markTranscribeResult } = await import("@/server/db/repository");
+    for (const id of ["d", "e"]) {
+      upsertItem(ACC, { postId: id, mediaType: "video", origin: "reel", relPath: `downloads/${ACC}/reels/${id}.mp4`, status: "downloaded" });
+    }
+    markTranscribeResult(ACC, ["d"], []);
+    expect(getTranscriptionCounts(ACC)).toEqual({ untranscribedVideos: 2, transcribeFailedVideos: 1 });
+
+    markTranscribeResult(ACC, [], ["d"]); // retried and it worked
+    expect(getTranscriptionCounts(ACC).transcribeFailedVideos).toBe(0);
+
+    markTranscribeResult(ACC, ["e"], []);
+    writeFileSync(`${TDIR}/e.txt`, ""); // transcribed some other way (e.g. the terminal)
+    expect(getTranscriptionCounts(ACC)).toEqual({ untranscribedVideos: 1, transcribeFailedVideos: 0 });
+  });
+});

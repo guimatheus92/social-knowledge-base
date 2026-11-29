@@ -370,7 +370,38 @@ export function pendingTranscriptionIds(account: string): string[] {
 
 /** Transcription counts — only for screens that show them (the profile card), not /disk or /stats. */
 export function getTranscriptionCounts(account: string): TranscriptionCounts {
-  return { untranscribedVideos: pendingTranscriptionIds(account).length };
+  const done = transcribedIds(account);
+  const rows = openDb(account)
+    .prepare(
+      "SELECT post_id, transcribe_failed_at FROM item WHERE media_type = 'video' AND status = 'downloaded'",
+    )
+    .all() as { post_id: string; transcribe_failed_at: string | null }[];
+  const pending = rows.filter((r) => !done.has(r.post_id));
+  return {
+    untranscribedVideos: pending.length,
+    transcribeFailedVideos: pending.filter((r) => r.transcribe_failed_at).length,
+  };
+}
+
+/**
+ * Records a finished transcription run: its videos still without a transcript failed
+ * (marked now), the rest succeeded (mark cleared). Lives in the manifest so a restart
+ * doesn't forget a video that always fails.
+ */
+export function markTranscribeResult(account: string, failedIds: string[], okIds: string[]): void {
+  const db = openDb(account);
+  const now = new Date().toISOString();
+  const fail = db.prepare("UPDATE item SET transcribe_failed_at = ? WHERE post_id = ?");
+  const ok = db.prepare("UPDATE item SET transcribe_failed_at = NULL WHERE post_id = ?");
+  db.exec("BEGIN");
+  try {
+    for (const id of failedIds) fail.run(now, id);
+    for (const id of okIds) ok.run(id);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
 }
 
 /** Predicate-only filters (membership, not order/page) shared by the listers below. */
@@ -482,6 +513,7 @@ export function exportJson(account: string): string {
       read_at: r.read_at,
       note: r.note_path,
       error: r.error,
+      transcribe_failed_at: r.transcribe_failed_at ?? null,
     };
   }
   const out = {
