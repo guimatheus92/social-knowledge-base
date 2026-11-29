@@ -26,6 +26,13 @@ describe("buildArgs", () => {
     expect(buildArgs({ ...base, incremental: true }).join(" ")).toContain("skip=abort:1");
   });
 
+  it("posts tab drops reels when the job also runs the reels tab (no double download)", () => {
+    const posts = { ...base, tab: "posts" as const };
+    expect(buildArgs({ ...posts, skipReels: true }).join(" ")).toContain("include=photos");
+    expect(buildArgs(posts).join(" ")).toContain("include=posts"); // posts alone keeps its reels
+    expect(buildArgs({ ...base, skipReels: true }).join(" ")).toContain("include=reels");
+  });
+
   it("both media types → no --filter", () => {
     const a = buildArgs({ ...base, mediaTypes: ["image", "video"] });
     expect(a.join(" ")).not.toContain("--filter");
