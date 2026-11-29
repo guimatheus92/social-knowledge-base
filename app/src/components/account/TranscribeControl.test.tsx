@@ -88,6 +88,12 @@ describe("TranscribeControl (step ①)", () => {
     expect(screen.getByRole("button", { name: /(transcribe|transcrever) \(255\)/i })).toBeTruthy();
   });
 
+  it("a Retry that crashes says so — not just the old failure count", () => {
+    renderControl(2, job({ status: "error", message: "exit 1: CUDA error" }), { failed: 2 });
+    expect(screen.getByText(/^(failed|falhou)$/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /retry|tentar de novo/i })).toBeTruthy();
+  });
+
   it("transcription not possible here (no faster-whisper / Docker) → says so, no start button", () => {
     renderControl(255, null, { available: false });
     expect(screen.getByText(/transcription not set up|transcrição não configurada/i)).toBeTruthy();

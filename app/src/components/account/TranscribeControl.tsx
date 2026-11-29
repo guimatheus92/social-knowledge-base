@@ -99,6 +99,17 @@ export function TranscribeControl({
     </Tooltip>
   );
 
+  // The last run crashed (python/CUDA/script): shown in both branches, so a failed Retry isn't silent.
+  const errorNote = status?.status === "error" && (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-destructive" />}>
+        <AlertTriangle className="size-3.5" />
+        {t("transcribe.error")}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-sm font-mono text-[11px]">{status.message}</TooltipContent>
+    </Tooltip>
+  );
+
   // Only known failures left: step ① is done — say so, warn, and keep a quiet Retry.
   if (pending === failed) {
     return (
@@ -112,6 +123,7 @@ export function TranscribeControl({
           {start.isPending ? <Loader2 className="animate-spin" /> : <RotateCcw />}
           {t("transcribe.retry")}
         </Button>
+        {errorNote}
       </div>
     );
   }
@@ -131,15 +143,7 @@ export function TranscribeControl({
         <TooltipContent>{t("transcribe.startTip")}</TooltipContent>
       </Tooltip>
       {failedNote}
-      {status?.status === "error" && (
-        <Tooltip>
-          <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-destructive" />}>
-            <AlertTriangle className="size-3.5" />
-            {t("transcribe.error")}
-          </TooltipTrigger>
-          <TooltipContent className="max-w-sm font-mono text-[11px]">{status.message}</TooltipContent>
-        </Tooltip>
-      )}
+      {errorNote}
     </div>
   );
 }

@@ -191,5 +191,5 @@ let available: Promise<boolean> | null = null;
 export const transcribeAvailable = (): Promise<boolean> => (available ??= canTranscribe());
 
 // Singleton that survives Next dev HMR (bump the key when the class shape changes).
-const g = globalThis as typeof globalThis & { __skbTranscribeRunnerV2?: TranscribeRunner };
-export const transcribeRunner: TranscribeRunner = (g.__skbTranscribeRunnerV2 ??= new TranscribeRunner());
+const g = globalThis as typeof globalThis & { __skbTranscribeRunnerV3?: TranscribeRunner };
+export const transcribeRunner: TranscribeRunner = (g.__skbTranscribeRunnerV3 ??= new TranscribeRunner());

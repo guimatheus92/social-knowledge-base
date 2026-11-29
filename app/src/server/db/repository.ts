@@ -209,6 +209,7 @@ export function upsertItem(account: string, it: ItemInput): void {
          downloaded_at=COALESCE(item.downloaded_at, excluded.downloaded_at),
          download_ms=COALESCE(excluded.download_ms, item.download_ms),
          error=excluded.error,
+         transcribe_failed_at=NULL,
          status=CASE WHEN item.status IN ('read','reading') THEN item.status ELSE excluded.status END`,
     )
     .run(
@@ -337,7 +338,11 @@ export function getCounts(account: string): Counts {
 
 // ponytail: keyed by the folder's mtime (a new .txt bumps it). On a filesystem that doesn't
 // bump a folder's mtime (some network shares) counts lag until the next change — drop the cache there.
-const transcriptListing = new Map<string, { mtimeMs: number; ids: Set<string> }>();
+const transcriptListing = new Map<string, { mtimeMs: number; listedAt: number; ids: Set<string> }>();
+// A listing taken within this long of the folder's last change may have missed a file created
+// in the same timestamp tick (git's "racy clean"); re-list until the folder has been quiet longer.
+// 2 s also covers FAT/exFAT's 2-second mtime granularity.
+const RACY_MS = 2000;
 
 /** Post ids that have `downloads/<account>/transcripts/<id>.txt`; lists the folder only when it changed. */
 function transcribedIds(account: string): Set<string> {
@@ -350,9 +355,10 @@ function transcribedIds(account: string): Set<string> {
     return new Set();
   }
   const hit = transcriptListing.get(account);
-  if (hit?.mtimeMs === mtimeMs) return hit.ids;
+  if (hit && hit.mtimeMs === mtimeMs && hit.listedAt - mtimeMs > RACY_MS) return hit.ids;
+  const listedAt = Date.now(); // before reading: a file landing mid-read keeps the entry "racy"
   const ids = new Set(readdirSync(dir).filter((f) => f.endsWith(".txt")).map((f) => f.slice(0, -4)));
-  transcriptListing.set(account, { mtimeMs, ids });
+  transcriptListing.set(account, { mtimeMs, listedAt, ids });
   return ids;
 }
 

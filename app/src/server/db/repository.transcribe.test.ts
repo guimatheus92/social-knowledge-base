@@ -14,7 +14,7 @@ vi.mock("node:fs", async (importOriginal) => {
   return { ...fs, readdirSync: vi.fn(fs.readdirSync) };
 });
 
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import {
   getCounts,
   getTranscriptionCounts,
@@ -29,6 +29,12 @@ const ACC = "ttest";
 const TDIR = `${ROOT}/downloads/${ACC}/transcripts`;
 const transcriptReads = () =>
   vi.mocked(readdirSync).mock.calls.filter((c) => String(c[0]).replace(/\\/g, "/").endsWith("/transcripts")).length;
+const settle = () => {
+  const past = new Date(Date.now() - 60_000);
+  utimesSync(TDIR, past, past);
+};
+const video = (id: string) =>
+  upsertItem(ACC, { postId: id, mediaType: "video", origin: "reel", relPath: `downloads/${ACC}/reels/${id}.mp4`, status: "downloaded" });
 afterAll(() => closeAll());
 
 describe("pendingTranscriptionIds", () => {
@@ -50,6 +56,7 @@ describe("pendingTranscriptionIds", () => {
   });
 
   it("re-reads the transcripts folder only when it changes (5 s polls stay cheap)", () => {
+    settle(); // the folder last changed a minute ago → a listing taken now can be trusted
     pendingTranscriptionIds(ACC); // warm
     const before = transcriptReads();
     pendingTranscriptionIds(ACC);
@@ -68,6 +75,17 @@ describe("pendingTranscriptionIds", () => {
     expect(transcriptReads()).toBe(before);
     expect(getCounts(ACC)).not.toHaveProperty("untranscribedVideos");
   });
+
+  it("a transcript written in the same timestamp tick as the last listing is still seen", () => {
+    video("f");
+    const tick = new Date(Date.now() - 500); // the folder just changed (whole ms: survives a round trip)
+    utimesSync(TDIR, tick, tick);
+    pendingTranscriptionIds(ACC); // listed right after that change
+    writeFileSync(`${TDIR}/f.txt`, "");
+    utimesSync(TDIR, tick, tick); // …and the new file landed in the same tick: the folder mtime didn't move
+    expect(statSync(TDIR).mtimeMs).toBe(tick.getTime());
+    expect(pendingTranscriptionIds(ACC)).not.toContain("f");
+  });
 });
 
 describe("recorded transcription failures (survive a restart: they live in the manifest)", () => {
@@ -85,5 +103,15 @@ describe("recorded transcription failures (survive a restart: they live in the m
     markTranscribeResult(ACC, ["e"], []);
     writeFileSync(`${TDIR}/e.txt`, ""); // transcribed some other way (e.g. the terminal)
     expect(getTranscriptionCounts(ACC)).toEqual({ untranscribedVideos: 1, transcribeFailedVideos: 0 });
+  });
+
+  it("downloading a failed video again clears its mark (a fresh file isn't a known failure)", async () => {
+    const { markTranscribeResult } = await import("@/server/db/repository");
+    video("g");
+    markTranscribeResult(ACC, ["g"], []);
+    expect(getTranscriptionCounts(ACC)).toEqual({ untranscribedVideos: 2, transcribeFailedVideos: 1 }); // d (never failed) + g
+
+    video("g"); // re-downloaded (e.g. restored by link) → a new file deserves a new try
+    expect(getTranscriptionCounts(ACC)).toEqual({ untranscribedVideos: 2, transcribeFailedVideos: 0 });
   });
 });
