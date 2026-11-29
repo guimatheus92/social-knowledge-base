@@ -344,8 +344,11 @@ export function runTab(o: TabRunOptions): Promise<TabRunResult> {
     });
 
     child.on("error", (e) => {
-      o.emit({ t: "log", level: "error", msg: `[${o.tab}] spawn failed: ${e.message}` });
-      result.errors += 1;
+      // Stop aborts the signal and Node reports it here as an AbortError — that's not a failure.
+      if (!o.signal.aborted) {
+        o.emit({ t: "log", level: "error", msg: `[${o.tab}] spawn failed: ${e.message}` });
+        result.errors += 1;
+      }
       o.emit({ t: "tab_done", tab: o.tab, downloaded: result.downloaded, skipped: result.skipped, errors: result.errors });
       resolve(result);
     });
