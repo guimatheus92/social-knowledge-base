@@ -4,6 +4,7 @@ import * as repo from "@/server/db/repository";
 import { DOWNLOADS } from "@/server/paths";
 import { capitalize } from "@/lib/format";
 import { jobManager } from "@/server/engine/jobManager";
+import { transcribeRunner } from "@/server/engine/transcribe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export function GET(): Response {
     ...repo.getAccount(name),
     counts: repo.getCounts(name),
     job: jobManager.get(name),
+    transcribe: transcribeRunner.get(name),
   }));
   return Response.json({ accounts });
 }

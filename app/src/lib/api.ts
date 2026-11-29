@@ -11,6 +11,7 @@ import type {
   JobSnapshot,
   NoteMeta,
   NotesJobStatus,
+  TranscribeJobStatus,
   SearchHit,
 } from "@/lib/types";
 
@@ -173,6 +174,10 @@ export const api = {
     jget<NotesJobStatus>(`/api/accounts/${encodeURIComponent(account)}/notes`),
   stopNotes: (account: string) =>
     jdel<NotesJobStatus>(`/api/accounts/${encodeURIComponent(account)}/notes`),
+  startTranscribe: (account: string) =>
+    jpost<TranscribeJobStatus>(`/api/accounts/${encodeURIComponent(account)}/transcribe`),
+  stopTranscribe: (account: string) =>
+    jdel<TranscribeJobStatus>(`/api/accounts/${encodeURIComponent(account)}/transcribe`),
   startBulkNotes: (accounts: string[]) => jpost<BulkNotesStatus>("/api/notes/bulk", { accounts }),
   bulkNotesStatus: () => jget<BulkNotesStatus>("/api/notes/bulk"),
   stopBulkNotes: () => jdel<BulkNotesStatus>("/api/notes/bulk"),

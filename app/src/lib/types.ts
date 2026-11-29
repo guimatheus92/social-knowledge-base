@@ -137,6 +137,8 @@ export interface JobSnapshot {
 export interface AccountSummary extends Account {
   counts: Counts;
   job: JobSnapshot | null;
+  /** Latest transcription run this server session (null = none). */
+  transcribe: TranscribeJobStatus | null;
 }
 
 /** SSE message: either an initial snapshot or a progress event. */
@@ -148,6 +150,21 @@ export interface NoteMeta {
   outputTokens: number;
   costUsd: number | null;
   generatedAt: string;
+}
+
+/** A profile's GPU transcription run (scripts/transcribe_gpu.py). One runs at a time; the rest queue. */
+export interface TranscribeJobStatus {
+  account: string;
+  status: "queued" | "running" | "done" | "stopped" | "error";
+  /** Videos pending when the run started. */
+  total: number;
+  /** total − still pending (read from disk on each status read). */
+  done: number;
+  /** Videos the script failed on (stderr `ERROR <id>` lines). */
+  errors: number;
+  startedAt: number | null;
+  /** Why the run failed (spawn error / exit code + stderr tail). */
+  message: string | null;
 }
 
 /** Progress of a per-account note-generation batch (Claude Code). */
