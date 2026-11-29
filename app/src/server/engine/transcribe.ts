@@ -7,6 +7,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { ROOT, assertSafeSegment } from "@/server/paths";
 import { buildEnv } from "@/server/engine/ffmpeg";
 import { pendingTranscriptionIds } from "@/server/db/repository";
@@ -128,11 +129,13 @@ export class TranscribeRunner {
       return;
     }
     j.child = child;
-    child.stderr?.setEncoding("utf-8");
-    child.stderr?.on("data", (chunk: string) => {
-      for (const line of chunk.split(/\r?\n/)) if (RE_VIDEO_ERROR.test(line)) j.errors += 1;
-      stderrTail = (stderrTail + chunk).slice(-400);
-    });
+    // Line by line (like galleryDl's stdout): a pipe chunk can end mid-line.
+    if (child.stderr) {
+      createInterface({ input: child.stderr }).on("line", (line) => {
+        if (RE_VIDEO_ERROR.test(line)) j.errors += 1;
+        stderrTail = `${stderrTail}${line}\n`.slice(-400);
+      });
+    }
     child.stdout?.resume(); // progress comes from disk; drain so the pipe never blocks
     child.on("error", (e) => finish("error", e.message));
     child.on("close", (code) => {

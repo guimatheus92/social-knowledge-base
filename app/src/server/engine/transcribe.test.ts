@@ -7,6 +7,8 @@ const SCRIPTS: Record<string, string> = {
   crash: `console.error("Traceback: ModuleNotFoundError: faster_whisper"); process.exit(2)`,
   slow: `setTimeout(() => {}, 600)`,
   quick: `process.exit(0)`,
+  // One ERROR line delivered in two stderr chunks (pipes don't respect line boundaries).
+  split: `process.stderr.write("  ERR"); setTimeout(() => { process.stderr.write("OR 7: bad\\n"); process.exit(0); }, 150)`,
 };
 const node = (a: string) => ({ bin: process.execPath, args: ["-e", SCRIPTS[a]] });
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `v${i}`);
@@ -20,6 +22,13 @@ describe("TranscribeRunner", () => {
     expect(r.start("ok").status).toBe("running");
     await settled(r, "ok");
     expect(r.get("ok")).toMatchObject({ status: "done", total: 3, errors: 1 });
+  });
+
+  it("an ERROR line split across two output chunks is still counted once", async () => {
+    const r = new TranscribeRunner(node, pending(1));
+    r.start("split");
+    await settled(r, "split");
+    expect(r.get("split")?.errors).toBe(1);
   });
 
   it("a non-zero exit is an error carrying the reason — never a silent done", async () => {
