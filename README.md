@@ -102,11 +102,11 @@ Each profile card (on `/instagram`), in order:
 | # | Where | What it does |
 |---|---|---|
 | 1 | **Download** button | Downloads everything still missing and **resumes** an interrupted run (skips what's on disk) — safe to click again. Card turns **Done**. |
-| 2 | Terminal (not in the UI) | `py scripts/transcribe_gpu.py <profile>` — bulk GPU transcription, resumable. Strongly recommended: without it each note falls back to the MCP's slower, weaker Whisper. |
-| 3 | **Generate missing notes (N)** | Runs Claude Code headless, **one video at a time**, for videos without a note (uses your Claude plan). The selector beside it sets the note language. |
+| 2 | **① Transcribe (N)** — card section *After downloading* | Bulk GPU transcription (runs `scripts/transcribe_gpu.py`), resumable; one profile at a time (others show *Queued*). Same thing from a terminal: `py scripts/transcribe_gpu.py <profile>`. |
+| 3 | **② Generate missing notes (N)** | Runs Claude Code headless, **one video at a time**, for videos without a note (uses your Claude plan). **Locked until ① is done** — without a transcript each note would fall back to the MCP's slower, weaker Whisper. The selector beside it sets the note language. |
 | 4 | Claude Code / terminal | Overview: `prompts/synthesize-overview.md`. Search: `py scripts/index_transcripts.py <profile>` → `py scripts/query.py "…"`. |
 
-Other buttons: **New posts** — later on, fetch only what's new at the top (stops at the first item you already have; to finish an interrupted download use **Download**). **Count** — estimate the profile size (extra requests, downloads nothing). **Library** — browse what's downloaded. The **Bulk** row does the same for every profile. When a download includes both the Posts and Reels tabs, reels land only in `reels/` (the Posts tab skips them).
+The **Bulk** row has the same order: **① Transcribe all** → **② Generate all notes**. Other buttons: **New posts** — later on, fetch only what's new at the top (stops at the first item you already have; to finish an interrupted download use **Download**). **Count** — estimate the profile size (extra requests, downloads nothing). **Library** — browse what's downloaded. When a download includes both the Posts and Reels tabs, reels land only in `reels/` (the Posts tab skips them).
 
 ### Troubleshooting (Windows)
 

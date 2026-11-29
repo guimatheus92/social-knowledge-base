@@ -37,8 +37,15 @@ export class TranscribeRunner {
     const j = this.jobs.get(account);
     if (!j) return null;
     const done = j.status === "queued" ? 0 : Math.min(j.total, Math.max(0, j.total - this.pending(account)));
-    const { child: _child, ...status } = j;
-    return { ...status, done };
+    return {
+      account: j.account,
+      status: j.status,
+      total: j.total,
+      done,
+      errors: j.errors,
+      startedAt: j.startedAt,
+      message: j.message,
+    };
   }
 
   start(account: string): TranscribeJobStatus {
