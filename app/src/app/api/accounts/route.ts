@@ -3,19 +3,14 @@ import { z } from "zod";
 import * as repo from "@/server/db/repository";
 import { DOWNLOADS } from "@/server/paths";
 import { capitalize } from "@/lib/format";
-import { jobManager } from "@/server/engine/jobManager";
-import { transcribeRunner } from "@/server/engine/transcribe";
+import { accountSummary } from "@/server/accountSummary";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export function GET(): Response {
-  const accounts = repo.listAccountNames().map((name) => ({
-    ...repo.getAccount(name),
-    counts: repo.getCounts(name),
-    job: jobManager.get(name),
-    transcribe: transcribeRunner.get(name),
-  }));
+  // A manifest without its account row (e.g. half-deleted) is skipped, not returned nameless.
+  const accounts = repo.listAccountNames().map(accountSummary).filter((s) => s !== null);
   return Response.json({ accounts });
 }
 
@@ -48,9 +43,5 @@ export async function POST(req: Request): Promise<Response> {
     network: body.network,
     category: capitalize((body.category ?? "").trim()) || undefined,
   });
-  return Response.json({
-    ...repo.getAccount(body.account),
-    counts: repo.getCounts(body.account),
-    job: jobManager.get(body.account),
-  });
+  return Response.json(accountSummary(body.account));
 }
