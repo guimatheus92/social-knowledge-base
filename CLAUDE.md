@@ -22,6 +22,7 @@ Download ALL videos from an account (including "Highlights"), analyze each one, 
 - Generate notes → follow `prompts/build-notes.md`. **Always 1 video at a time**; skip the ones that have `read_at != null` in `manifest.json`.
 - Summary → follow `prompts/synthesize-overview.md`.
 - **Never** reprocess a video that is already `read`. **Never** dump dozens of videos into the same context (it blows up and gets expensive).
+- User asks "what now / which button" in the app → the answer is in README → **Using the app — step by step** (+ **Troubleshooting (Windows)**). Read it before answering; if it doesn't cover the question, fix the doc in the same turn.
 
 ## Definition of success (NEVER forget)
 
@@ -76,8 +77,8 @@ The note template is canonical in [`prompts/build-notes.md`](prompts/build-notes
 There is a **Next.js 16 + TypeScript + Tailwind 4 + shadcn/ui (Base UI)** app in [`app/`](app/) that gives a UI to the download: add multiple accounts, choose media, hit Play, watch live progress (SSE), size, time, browse the collection, **manage it** (select/delete in bulk, or **free up space** — delete a video while keeping its note as a re-downloadable **note-only** item), and **filter profiles by category**. It is a **single app** — Node calls the CLIs (`gallery-dl`/`yt-dlp`/`ffmpeg`) via `child_process` (no Python backend).
 
 - **Manifest:** migrated from `manifest.json` (root, PT) to **per-account SQLite** in [`manifests/<account>.db`](manifests/) (via `node:sqlite`), with JSON export `manifests/<account>.json` (local state — **gitignored**). Schema/repo in `app/src/server/db/`. Migration: `cd app && npx tsx src/server/migrate/importManifest.ts` (reconciles with the disk).
-- **Engine:** `app/src/server/engine/` — `galleryDl.ts` (spawn `python -m gallery_dl`, parse stdout, **seedArchive** to resume without re-downloading), `ffmpeg.ts` (injects ffmpeg into PATH), `jobManager.ts` (per-account jobs, tabs in parallel, serialization by cookies, SSE).
-- **Run:** `cd app && npm run dev` → http://localhost:3000. The login account's cookies live in `localStorage` (credential; do not version).
+- **Engine:** `app/src/server/engine/` — `galleryDl.ts` (spawn `python -m gallery_dl`, parse stdout, **seedArchive** to resume without re-downloading), `ffmpeg.ts` (injects ffmpeg into PATH), `jobManager.ts` (per-account jobs, tabs in parallel, serialization by cookies, SSE), `transcribe.ts` (spawns `scripts/transcribe_gpu.py`, one profile at a time on the GPU; the card's step ② "Generate notes" stays locked until step ① "Transcribe" is done — `lib/transcribeGate.ts`).
+- **Run:** `cd app && npm run dev` → http://localhost:3000. The login account's cookies live in `localStorage` (credential; do not version). Interpreter: `PYTHON_BIN` (else `python`) — on Windows set it in `app/.env.local`, since `python` is often the Store alias.
 - **Runs as a Node server** (`next start`/`next dev`, node runtime — NOT edge/serverless) because of the child processes + SSE.
 - **Theme/Design:** **Media Cinematic** direction (dark, glassy, coral→magenta→violet accent, Clash Display + Hanken + JetBrains Mono). Palette and tokens documented in [`DESIGN.md`](DESIGN.md); the source of truth for the tokens is `app/src/app/globals.css`. The section separator is the `BrandRule` (brand gradient).
 

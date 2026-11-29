@@ -1,7 +1,7 @@
 /** Repository: all SQLite manifest queries (single writer = Node). */
 import { writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { MANIFESTS } from "@/server/paths";
+import { DOWNLOADS, MANIFESTS } from "@/server/paths";
 import { openDb, isDeleting } from "@/server/db/sqlite";
 import type {
   Account,
@@ -302,6 +302,7 @@ export function getCounts(account: string): Counts {
     unnotedVideos: 0,
     notedVideos: 0,
     notesOnly: 0,
+    untranscribedVideos: 0,
   };
   for (const r of rows) {
     const n = num(r.n);
@@ -331,7 +332,21 @@ export function getCounts(account: string): Counts {
     )
     .get() as { n: number } | undefined;
   counts.notesOnly = num(noteOnlyRow?.n);
+  counts.untranscribedVideos = pendingTranscriptionIds(account).length;
   return counts;
+}
+
+/**
+ * Videos `scripts/transcribe_gpu.py` would still transcribe — its own skip rule:
+ * downloaded (not yet noted) videos without `downloads/<account>/transcripts/<id>.txt`.
+ */
+export function pendingTranscriptionIds(account: string): string[] {
+  const dir = join(DOWNLOADS, account, "transcripts");
+  const done = new Set(existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".txt")) : []);
+  const rows = openDb(account)
+    .prepare("SELECT post_id FROM item WHERE media_type = 'video' AND status = 'downloaded'")
+    .all() as { post_id: string }[];
+  return rows.map((r) => r.post_id).filter((id) => !done.has(`${id}.txt`));
 }
 
 /** Predicate-only filters (membership, not order/page) shared by the listers below. */

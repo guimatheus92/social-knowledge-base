@@ -11,6 +11,7 @@ import { clearItemMedia, deleteItemRows, getAccount, getCounts, getItem } from "
 import { closeDb, markDeleting, openDb, unmarkDeleting } from "@/server/db/sqlite";
 import { thumbPathFor } from "@/server/engine/thumbnails";
 import { jobManager } from "@/server/engine/jobManager";
+import { transcribeRunner } from "@/server/engine/transcribe";
 import type { DeleteAccountResult, DeleteMediaResult } from "@/lib/types";
 
 /**
@@ -97,6 +98,7 @@ export async function deleteAccount(
   opts: { deleteFiles?: boolean } = {},
 ): Promise<DeleteAccountResult> {
   jobManager.stop(account);
+  transcribeRunner.remove(account);
   const acc = getAccount(account);
   const saveDir = acc?.savePath ?? join(ROOT, "downloads", account);
   let freedBytes = 0;

@@ -27,11 +27,13 @@ vi.mock("@/server/engine/thumbnails", () => ({
   thumbPathFor: (dir: string, id: string) => `${dir}/.thumbs/${id}.jpg`,
 }));
 vi.mock("@/server/engine/jobManager", () => ({ jobManager: { stop: vi.fn() } }));
+vi.mock("@/server/engine/transcribe", () => ({ transcribeRunner: { remove: vi.fn() } }));
 
 import { rmSync, existsSync, statSync } from "node:fs";
 import * as repo from "@/server/db/repository";
 import { closeDb } from "@/server/db/sqlite";
 import { jobManager } from "@/server/engine/jobManager";
+import { transcribeRunner } from "@/server/engine/transcribe";
 import { deleteAccount, deleteMediaItems } from "@/server/engine/deletion";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -158,6 +160,8 @@ describe("deleteAccount", () => {
   it("stops the job, drops the manifest, KEEPS the files by default", async () => {
     const r = await deleteAccount("acc");
     expect(jobManager.stop).toHaveBeenCalledWith("acc");
+    // A deleted profile must not keep (or later start) a GPU transcription.
+    expect(transcribeRunner.remove).toHaveBeenCalledWith("acc");
     expect(closeDb).toHaveBeenCalledWith("acc");
     expect(r.freedBytes).toBe(0);
     const paths = removed();

@@ -12,7 +12,7 @@ import { StatusPill } from "@/components/account/StatusPill";
 import { CategoryBadge } from "@/components/account/CategoryBadge";
 import { DeleteAccountButton } from "@/components/account/DeleteAccountButton";
 import { AccountAvatar } from "@/components/account/AccountAvatar";
-import { NotesControl } from "@/components/account/NotesControl";
+import { ProcessingSteps } from "@/components/account/ProcessingSteps";
 import { MediaCountBadges } from "@/components/account/MediaCountBadges";
 import { SizeMeter } from "@/components/account/SizeMeter";
 import { ElapsedTimer } from "@/components/account/ElapsedTimer";
@@ -211,15 +211,7 @@ export function AccountCard({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm">
-          <span className="font-medium text-muted-foreground">{t("notes.label")}</span>
-          <NotesControl
-            account={summary.account}
-            unnoted={summary.counts.unnotedVideos}
-            noted={summary.counts.notedVideos}
-            noteLanguage={summary.noteLanguage}
-          />
-        </div>
+        <ProcessingSteps summary={summary} />
       </CardContent>
     </Card>
   );

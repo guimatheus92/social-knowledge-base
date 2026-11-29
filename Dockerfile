@@ -14,7 +14,7 @@ RUN npm run build
 FROM node:24-bookworm-slim AS runner
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-pip ffmpeg ca-certificates \
- && pip3 install --no-cache-dir --break-system-packages "gallery-dl>=1.32" "yt-dlp>=2025.1" \
+ && pip3 install --no-cache-dir --break-system-packages "gallery-dl>=1.32.21" "yt-dlp>=2026.10.26" \
  && apt-get purge -y python3-pip && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 

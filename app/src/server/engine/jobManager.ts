@@ -263,9 +263,11 @@ class JobManager {
           singleUrl: j.mode === "single" ? j.url : undefined,
           force: j.force,
           provider: getProvider(j.providerId),
+          skipReels: j.tabs.includes("reels"),
           signal: j.abort.signal,
           emit: (e) => this.dispatch(j, e),
         });
+        j.errors += r.errors; // e.g. spawn failure — otherwise the job ends "completed"
         results.push(r);
       });
     } catch (e) {

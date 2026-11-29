@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Sparkles, Square } from "lucide-react";
+import { Check, Loader2, Lock, Sparkles, Square } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,14 @@ export function NotesControl({
   unnoted,
   noted,
   noteLanguage,
+  locked = false,
 }: {
   account: string;
   unnoted: number;
   noted: number;
   noteLanguage: string | null;
+  /** Step ② waits for step ① (transcription) — see notesLocked(). */
+  locked?: boolean;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -143,7 +146,7 @@ export function NotesControl({
       <Tooltip>
         <TooltipTrigger
           render={
-            <Button variant="outline" size="sm" onClick={() => start.mutate()} disabled={start.isPending}>
+            <Button variant="outline" size="sm" onClick={() => start.mutate()} disabled={locked || start.isPending}>
               <Sparkles />
               {t("notes.generate")} ({unnoted})
             </Button>
@@ -151,6 +154,16 @@ export function NotesControl({
         />
         <TooltipContent>{t("notes.generateTip")}</TooltipContent>
       </Tooltip>
+      {locked && (
+        // Inline, not tooltip-only: a disabled button doesn't receive hover.
+        <Tooltip>
+          <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-muted-foreground" />}>
+            <Lock className="size-3.5" />
+            {t("notes.locked")}
+          </TooltipTrigger>
+          <TooltipContent>{t("notes.lockedTip")}</TooltipContent>
+        </Tooltip>
+      )}
       {job && (job.status === "done" || job.status === "stopped") && job.total > 0 && (
         <span className="text-xs text-muted-foreground tabular-nums">
           {job.done}/{job.total}
