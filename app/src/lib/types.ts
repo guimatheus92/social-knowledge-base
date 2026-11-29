@@ -85,6 +85,8 @@ export interface Counts {
   notedVideos: number;
   /** Note-only videos: noted but their media was freed (read + no file on disk). */
   notesOnly: number;
+  /** Downloaded videos with no transcript yet (what transcribe_gpu.py would still do). */
+  untranscribedVideos: number;
 }
 
 /* ---- Job types (shared server↔UI; no runtime) ---- */
