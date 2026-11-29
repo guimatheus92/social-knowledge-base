@@ -266,6 +266,7 @@ class JobManager {
           signal: j.abort.signal,
           emit: (e) => this.dispatch(j, e),
         });
+        j.errors += r.errors; // e.g. spawn failure — otherwise the job ends "completed"
         results.push(r);
       });
     } catch (e) {

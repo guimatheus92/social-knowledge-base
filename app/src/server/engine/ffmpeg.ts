@@ -48,13 +48,23 @@ function pythonScriptsDir(): string | null {
  * on the PATH (already there) and ffmpeg for yt-dlp's merge.
  */
 export function buildEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, PYTHONUTF8: "1" };
   const extra: string[] = [];
   const ff = findFfmpegDir();
   if (ff) extra.push(ff);
   const scripts = pythonScriptsDir();
   if (scripts) extra.push(scripts);
-  if (extra.length) env.PATH = [...extra, env.PATH ?? ""].join(delimiter);
+  return prependPath({ ...process.env, PYTHONUTF8: "1" }, extra);
+}
+
+/**
+ * Prepends dirs to the env's PATH, reusing its existing key. On Windows a copy
+ * of process.env holds "Path"; writing "PATH" adds a 2nd key that shadows the
+ * real one in the child (→ `spawn python ENOENT`).
+ */
+export function prependPath<E extends Record<string, string | undefined>>(env: E, dirs: string[]): E {
+  if (!dirs.length) return env;
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  (env as Record<string, string | undefined>)[key] = [...dirs, env[key] ?? ""].join(delimiter);
   return env;
 }
 
