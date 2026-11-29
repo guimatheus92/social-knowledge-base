@@ -17,7 +17,7 @@ vi.mock("@/lib/api", () => ({
 const acc = (account: string, unnoted: number, untranscribed: number) =>
   ({
     account,
-    counts: { unnotedVideos: unnoted, notedVideos: 0, untranscribedVideos: untranscribed },
+    counts: { unnotedVideos: unnoted, notedVideos: 0, untranscribedVideos: untranscribed, transcribeFailedVideos: 0 },
     transcribe: null,
   }) as unknown as AccountSummary;
 

@@ -77,15 +77,15 @@ describe("TranscribeRunner", () => {
     r.stop("slow");
   });
 
-  it("a finished run freezes its leftover: this run's videos still without a transcript", async () => {
+  it("a finished run freezes its progress (later disk changes do not rewrite it)", async () => {
     let left = ["a", "b", "c"];
     const r = new TranscribeRunner(node, () => left, noRecord);
     r.start("quick");
     left = ["c", "new1"]; // c failed; new1 arrived during the run → not a failure
     await settled(r, "quick");
-    expect(r.get("quick")).toMatchObject({ status: "done", total: 3, done: 2, leftover: 1 });
+    expect(r.get("quick")).toMatchObject({ status: "done", total: 3, done: 2 });
     left = []; // frozen: later disk changes don't rewrite a finished run
-    expect(r.get("quick")).toMatchObject({ done: 2, leftover: 1 });
+    expect(r.get("quick")).toMatchObject({ done: 2 });
   });
 
   it("a finished run records its result: this run's failures and successes (new downloads untouched)", async () => {

@@ -21,17 +21,19 @@ export function ProcessingSteps({ summary }: { summary: AccountSummary }) {
   const tr = summary.transcribe;
   const hasVideos = c.unnotedVideos + c.notedVideos > 0;
   const pending = c.untranscribedVideos;
+  const failed = c.transcribeFailedVideos;
   const { data: health } = useQuery({
     queryKey: ["transcribe-health"],
     queryFn: api.transcribeHealth,
     staleTime: Infinity,
   });
   const available = health?.available ?? true; // until known, keep ② waiting (the safe side)
-  const locked = notesLocked(pending, tr, available);
+  const locked = notesLocked(pending, failed, tr, available);
   const transcribing = tr?.status === "running" || tr?.status === "queued";
 
+  // ① is done once every video has a transcript or a recorded failure (the warning stays on ①).
   const step1: StepState =
-    !hasVideos || (!available && pending > 0) ? "idle" : pending === 0 && !transcribing ? "done" : "active";
+    !hasVideos || (!available && pending > 0) ? "idle" : pending - failed === 0 && !transcribing ? "done" : "active";
   const step2: StepState =
     c.unnotedVideos === 0 ? (c.notedVideos > 0 ? "done" : "idle") : locked ? "locked" : "active";
 
@@ -47,6 +49,7 @@ export function ProcessingSteps({ summary }: { summary: AccountSummary }) {
           <TranscribeControl
             account={summary.account}
             pending={pending}
+            failed={failed}
             hasVideos={hasVideos}
             status={tr}
             available={available}

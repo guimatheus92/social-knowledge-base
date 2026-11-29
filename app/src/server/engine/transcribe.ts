@@ -48,7 +48,6 @@ export class TranscribeRunner {
       status: j.status,
       total: j.total,
       done,
-      leftover: j.leftover,
       errors: j.errors,
       startedAt: j.startedAt,
       message: j.message,
@@ -65,7 +64,6 @@ export class TranscribeRunner {
       status: "queued",
       total: 0,
       done: 0,
-      leftover: 0,
       errors: 0,
       startedAt: null,
       message: null,
@@ -104,8 +102,7 @@ export class TranscribeRunner {
   /** Freezes progress; returns this run's videos still without a transcript. */
   private freeze(j: Job): string[] {
     const left = this.pendingIds(j.account).filter((id) => j.startIds.has(id));
-    j.leftover = left.length;
-    j.done = j.total - j.leftover;
+    j.done = j.total - left.length;
     return left;
   }
 

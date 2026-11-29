@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, AudioLines, Check, Clock, Loader2, Square } from "lucide-react";
+import { AlertTriangle, AudioLines, Check, Clock, Loader2, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,12 +14,16 @@ import type { TranscribeJobStatus } from "@/lib/types";
 export function TranscribeControl({
   account,
   pending,
+  failed,
   hasVideos,
   status,
   available,
 }: {
   account: string;
+  /** Downloaded videos without a transcript. */
   pending: number;
+  /** Of those, the ones a finished run already failed on (from the manifest — survives restarts). */
+  failed: number;
   hasVideos: boolean;
   status: TranscribeJobStatus | null;
   /** Python + faster-whisper + the script are on this machine (not in the Docker image). */
@@ -85,7 +89,34 @@ export function TranscribeControl({
     );
   }
 
-  // Videos still need a transcript: the start button, plus why the last run ended short.
+  const failedNote = failed > 0 && (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-chart-5" />}>
+        <AlertTriangle className="size-3.5" />
+        {t("transcribe.failed", { n: failed })}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-sm">{t("transcribe.failedTip")}</TooltipContent>
+    </Tooltip>
+  );
+
+  // Only known failures left: step ① is done — say so, warn, and keep a quiet Retry.
+  if (pending === failed) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <Check className="size-3.5 text-emerald-400" />
+          {t("transcribe.allDone")}
+        </span>
+        {failedNote}
+        <Button variant="ghost" size="sm" onClick={() => start.mutate()} disabled={start.isPending}>
+          {start.isPending ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+          {t("transcribe.retry")}
+        </Button>
+      </div>
+    );
+  }
+
+  // New videos need a transcript: the start button, plus known failures and why the last run ended.
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Tooltip>
@@ -99,15 +130,7 @@ export function TranscribeControl({
         />
         <TooltipContent>{t("transcribe.startTip")}</TooltipContent>
       </Tooltip>
-      {status?.status === "done" && status.leftover > 0 && (
-        <Tooltip>
-          <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-chart-5" />}>
-            <AlertTriangle className="size-3.5" />
-            {t("transcribe.failed", { n: status.leftover })}
-          </TooltipTrigger>
-          <TooltipContent>{t("transcribe.failedTip")}</TooltipContent>
-        </Tooltip>
-      )}
+      {failedNote}
       {status?.status === "error" && (
         <Tooltip>
           <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-destructive" />}>

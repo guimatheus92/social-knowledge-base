@@ -12,19 +12,23 @@ const job = (over: Partial<TranscribeJobStatus>): TranscribeJobStatus => ({
   total: 255,
   done: 0,
   errors: 0,
-  leftover: 0,
   startedAt: Date.now(),
   message: null,
   ...over,
 });
 
-function renderControl(pending: number, status: TranscribeJobStatus | null, hasVideos = true, available = true) {
+function renderControl(
+  pending: number,
+  status: TranscribeJobStatus | null,
+  { failed = 0, hasVideos = true, available = true } = {},
+) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <I18nProvider>
         <TranscribeControl
           account="acme"
           pending={pending}
+          failed={failed}
           hasVideos={hasVideos}
           status={status}
           available={available}
@@ -58,27 +62,40 @@ describe("TranscribeControl (step ①)", () => {
     expect(screen.getByText(/all transcribed|tudo transcrito/i)).toBeTruthy();
   });
 
-  it("a finished run that left failures → shows how many failed and offers a retry", () => {
-    // leftover, not stderr errors: a missing file fails without printing ERROR.
-    renderControl(2, job({ status: "done", done: 253, errors: 0, leftover: 2 }));
+  it("only known failures left → done with a warning and a Retry, not a big Transcribe button", () => {
+    renderControl(2, job({ status: "done", done: 253 }), { failed: 2 });
+    expect(screen.getByText(/all transcribed|tudo transcrito/i)).toBeTruthy();
     expect(screen.getByText(/2 (failed|falharam)/i)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /(transcribe|transcrever) \(2\)/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /retry|tentar de novo/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /(transcribe|transcrever) \(/i })).toBeNull();
+  });
+
+  it("known failures survive a restart (no run in memory) — read from the manifest", () => {
+    renderControl(2, null, { failed: 2 });
+    expect(screen.getByText(/2 (failed|falharam)/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /retry|tentar de novo/i })).toBeTruthy();
+  });
+
+  it("new videos on top of known failures → Transcribe (all) plus the failure count", () => {
+    renderControl(5, null, { failed: 2 });
+    expect(screen.getByRole("button", { name: /(transcribe|transcrever) \(5\)/i })).toBeTruthy();
+    expect(screen.getByText(/2 (failed|falharam)/i)).toBeTruthy();
   });
 
   it("a failed run (e.g. python missing) → says it failed, button stays to retry", () => {
     renderControl(255, job({ status: "error", message: "spawn python ENOENT" }));
-    expect(screen.getByText(/failed|falhou/i)).toBeTruthy();
+    expect(screen.getByText(/^(failed|falhou)$/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: /(transcribe|transcrever) \(255\)/i })).toBeTruthy();
   });
 
   it("transcription not possible here (no faster-whisper / Docker) → says so, no start button", () => {
-    renderControl(255, null, true, false);
+    renderControl(255, null, { available: false });
     expect(screen.getByText(/transcription not set up|transcrição não configurada/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /(transcribe|transcrever) \(/i })).toBeNull();
   });
 
   it("a profile without videos → nothing to transcribe", () => {
-    renderControl(0, null, false);
+    renderControl(0, null, { hasVideos: false });
     expect(screen.getByText(/no videos to transcribe|nenhum vídeo para transcrever/i)).toBeTruthy();
   });
 });

@@ -54,7 +54,9 @@ export function NetworkBulkBar({
   const transcribing = accounts.some((a) => a.transcribe?.status === "running" || a.transcribe?.status === "queued");
   // ② waits for ① on every profile that still has notes to make.
   const notesBlocked = accounts.some(
-    (a) => a.counts.unnotedVideos > 0 && notesLocked(a.counts.untranscribedVideos, a.transcribe, canTranscribe),
+    (a) =>
+      a.counts.unnotedVideos > 0 &&
+      notesLocked(a.counts.untranscribedVideos, a.counts.transcribeFailedVideos, a.transcribe, canTranscribe),
   );
 
   const transcribeAll = useMutation({
