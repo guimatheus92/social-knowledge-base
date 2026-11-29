@@ -86,7 +86,7 @@ export function StepMarker({ n, state, className }: { n: number; state: StepStat
       aria-hidden
       className={cn(
         "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-xs tabular-nums transition-colors duration-200",
-        state === "done" && "border-emerald-400/40 text-emerald-400",
+        state === "done" && "border-emerald-600/40 text-emerald-700 dark:border-emerald-400/40 dark:text-emerald-400",
         state === "active" && "border-coral/70 text-coral",
         (state === "locked" || state === "idle") && "border-border text-muted-foreground",
         className,
