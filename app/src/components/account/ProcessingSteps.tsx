@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccountSummary } from "@/lib/types";
 
-type StepState = "active" | "done" | "locked" | "idle";
+export type StepState = "active" | "done" | "locked" | "idle";
 
 /** "After downloading: ① Transcribe → ② Generate notes" — the order is the UI. */
 export function ProcessingSteps({ summary }: { summary: AccountSummary }) {
@@ -55,21 +55,29 @@ function Step({ n, state, label, children }: { n: number; state: StepState; labe
   const quiet = state === "locked" || state === "idle";
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <span
-        aria-hidden
-        className={cn(
-          "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-xs tabular-nums transition-colors duration-200",
-          state === "done" && "border-emerald-400/40 text-emerald-400",
-          state === "active" && "border-coral/70 text-coral",
-          quiet && "border-border text-muted-foreground",
-        )}
-      >
-        {state === "done" ? <Check className="size-3.5" /> : n}
-      </span>
+      <StepMarker n={n} state={state} />
       <span className={cn("w-32 shrink-0 text-sm", quiet ? "text-muted-foreground" : "text-foreground")}>
         {label}
       </span>
       {children}
     </li>
+  );
+}
+
+/** Numbered marker: coral = the next thing to do, ✓ = done, muted = locked / nothing to do. */
+export function StepMarker({ n, state, className }: { n: number; state: StepState; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-xs tabular-nums transition-colors duration-200",
+        state === "done" && "border-emerald-400/40 text-emerald-400",
+        state === "active" && "border-coral/70 text-coral",
+        (state === "locked" || state === "idle") && "border-border text-muted-foreground",
+        className,
+      )}
+    >
+      {state === "done" ? <Check className="size-3.5" /> : n}
+    </span>
   );
 }

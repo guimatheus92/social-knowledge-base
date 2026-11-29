@@ -1,11 +1,14 @@
 "use client";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Loader2, Sparkles, Square } from "lucide-react";
+import { Download, Loader2, Lock, Square } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { StepMarker } from "@/components/account/ProcessingSteps";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { notesLocked } from "@/lib/transcribeGate";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccountSummary } from "@/lib/types";
 
@@ -41,6 +44,21 @@ export function NetworkBulkBar({
 
   const unnotedVideos = accounts.reduce((n, a) => n + a.counts.unnotedVideos, 0);
   const unnotedAccounts = accounts.filter((a) => a.counts.unnotedVideos > 0).map((a) => a.account);
+  const untranscribed = accounts.reduce((n, a) => n + a.counts.untranscribedVideos, 0);
+  const transcribing = accounts.some((a) => a.transcribe?.status === "running" || a.transcribe?.status === "queued");
+  // ② waits for ① on every profile that still has notes to make.
+  const notesBlocked = accounts.some(
+    (a) => a.counts.unnotedVideos > 0 && notesLocked(a.counts.untranscribedVideos, a.transcribe),
+  );
+
+  const transcribeAll = useMutation({
+    // The runner queues them: one profile on the GPU at a time.
+    mutationFn: async () => {
+      for (const a of accounts) if (a.counts.untranscribedVideos > 0) await api.startTranscribe(a.account);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
+    onError: (e) => toast.error((e as Error).message),
+  });
 
   const downloadAll = useMutation({
     mutationFn: async () => {
@@ -101,6 +119,29 @@ export function NetworkBulkBar({
         {t("bulk.downloadAll")} ({accounts.length})
       </Button>
 
+      {(untranscribed > 0 || transcribing) && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => transcribeAll.mutate()}
+                disabled={transcribeAll.isPending || transcribing}
+              >
+                {transcribeAll.isPending || transcribing ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <StepMarker n={1} state="active" className="size-4 text-[10px]" />
+                )}
+                {t("bulk.transcribeAll")} ({untranscribed})
+              </Button>
+            }
+          />
+          <TooltipContent>{t("transcribe.startTip")}</TooltipContent>
+        </Tooltip>
+      )}
+
       {health?.available &&
         (running ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -116,15 +157,32 @@ export function NetworkBulkBar({
             </Button>
           </div>
         ) : unnotedVideos > 0 ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => notesAll.mutate()}
-            disabled={notesAll.isPending}
-          >
-            {notesAll.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}
-            {t("bulk.notesAll")} ({unnotedVideos})
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => notesAll.mutate()}
+              disabled={notesAll.isPending || notesBlocked}
+            >
+              {notesAll.isPending ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <StepMarker n={2} state={notesBlocked ? "locked" : "active"} className="size-4 text-[10px]" />
+              )}
+              {t("bulk.notesAll")} ({unnotedVideos})
+            </Button>
+            {notesBlocked && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={<span className="inline-flex items-center gap-1 text-xs text-muted-foreground" />}
+                >
+                  <Lock className="size-3.5" />
+                  {t("notes.locked")}
+                </TooltipTrigger>
+                <TooltipContent>{t("notes.lockedTip")}</TooltipContent>
+              </Tooltip>
+            )}
+          </>
         ) : null)}
     </div>
   );
