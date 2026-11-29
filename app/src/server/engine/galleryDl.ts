@@ -37,6 +37,8 @@ export interface TabRunOptions {
   force?: boolean;
   /** Social network of the account (default: Instagram). */
   provider?: SourceProvider;
+  /** The job also runs the reels tab → the posts tab skips reels (else each reel lands twice). */
+  skipReels?: boolean;
   signal: AbortSignal;
   emit: (e: JobEvent) => void;
 }
@@ -98,7 +100,8 @@ export function buildArgs(o: TabRunOptions): string[] {
     args.push(o.singleUrl);
     return args;
   }
-  args.push(...provider.kindArgs(o.tab));
+  // gallery-dl "photos" = the posts feed minus reels (keeps carousel/non-reel videos).
+  args.push(...provider.kindArgs(o.tab === "posts" && o.skipReels ? "photos" : o.tab));
   if (o.range) args.push("--range", o.range);
   if (o.incremental && !o.simulate) args.push("-o", "skip=abort:1");
   args.push(provider.profileUrl(o.account));

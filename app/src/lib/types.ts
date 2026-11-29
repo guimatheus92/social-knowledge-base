@@ -85,6 +85,8 @@ export interface Counts {
   notedVideos: number;
   /** Note-only videos: noted but their media was freed (read + no file on disk). */
   notesOnly: number;
+  /** Downloaded videos with no transcript yet (what transcribe_gpu.py would still do). */
+  untranscribedVideos: number;
 }
 
 /* ---- Job types (shared server↔UI; no runtime) ---- */
@@ -135,6 +137,8 @@ export interface JobSnapshot {
 export interface AccountSummary extends Account {
   counts: Counts;
   job: JobSnapshot | null;
+  /** Latest transcription run this server session (null = none). */
+  transcribe: TranscribeJobStatus | null;
 }
 
 /** SSE message: either an initial snapshot or a progress event. */
@@ -146,6 +150,23 @@ export interface NoteMeta {
   outputTokens: number;
   costUsd: number | null;
   generatedAt: string;
+}
+
+/** A profile's GPU transcription run (scripts/transcribe_gpu.py). One runs at a time; the rest queue. */
+export interface TranscribeJobStatus {
+  account: string;
+  status: "queued" | "running" | "done" | "stopped" | "error";
+  /** Videos pending when the run started. */
+  total: number;
+  /** This run's videos that got a transcript (live while running, frozen at the end). */
+  done: number;
+  /** Frozen at the end: this run's videos still without a transcript (= failures). 0 while running. */
+  leftover: number;
+  /** Videos the script failed on (stderr `ERROR <id>` lines). */
+  errors: number;
+  startedAt: number | null;
+  /** Why the run failed (spawn error / exit code + stderr tail). */
+  message: string | null;
 }
 
 /** Progress of a per-account note-generation batch (Claude Code). */

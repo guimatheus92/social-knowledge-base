@@ -17,6 +17,7 @@ function counts(over: Partial<Counts> = {}): Counts {
     unnotedVideos: 0,
     notedVideos: 0,
     notesOnly: 0,
+    untranscribedVideos: 0,
     ...over,
   };
 }
