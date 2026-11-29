@@ -38,6 +38,8 @@ Numbered badges + connector make the order visual; the language selector belongs
 (`pending === 0` OR the last transcription run of this profile finished). The second clause
 covers videos that fail every time (corrupt file): run ① once more → it finishes → ② unlocks,
 and ① shows "N failed".
+> **Superseded** by `2026-11-29-transcribe-followups-design.md`: failures are recorded in the manifest
+> (`item.transcribe_failed_at`), so this no longer resets on a server restart.
 
 **Pending** = video items with `status='downloaded'` and no `transcripts/<id>.txt` — exactly the
 script's own skip rule. Computed in the account summary (`counts.untranscribedVideos`) with one
