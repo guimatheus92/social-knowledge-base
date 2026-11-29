@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { ROOT, assertSafeSegment } from "@/server/paths";
 import { buildEnv } from "@/server/engine/ffmpeg";
-import { pendingTranscriptionIds } from "@/server/db/repository";
+import { markTranscribeResult, pendingTranscriptionIds } from "@/server/db/repository";
 import type { TranscribeJobStatus } from "@/lib/types";
 
 export type TranscribeCmd = (account: string) => { bin: string; args: string[] };
@@ -34,6 +34,8 @@ export class TranscribeRunner {
   constructor(
     private cmd: TranscribeCmd = defaultCmd,
     private pendingIds: (account: string) => string[] = pendingTranscriptionIds,
+    /** A run that went through every video records which of them failed / succeeded. */
+    private onFinished: (account: string, failedIds: string[], okIds: string[]) => void = markTranscribeResult,
   ) {}
 
   get(account: string): TranscribeJobStatus | null {
@@ -99,9 +101,12 @@ export class TranscribeRunner {
     return this.pendingIds(j.account).filter((id) => j.startIds.has(id)).length;
   }
 
-  private freeze(j: Job): void {
-    j.leftover = this.stillPending(j);
+  /** Freezes progress; returns this run's videos still without a transcript. */
+  private freeze(j: Job): string[] {
+    const left = this.pendingIds(j.account).filter((id) => j.startIds.has(id));
+    j.leftover = left.length;
     j.done = j.total - j.leftover;
+    return left;
   }
 
   private run(account: string): void {
@@ -113,7 +118,16 @@ export class TranscribeRunner {
     let stderrTail = "";
     const finish = (status: TranscribeJobStatus["status"], message: string | null) => {
       if (j.status !== "running") return; // stopped, or already finished (error + close both fire)
-      this.freeze(j);
+      const failed = this.freeze(j);
+      if (status === "done") {
+        // Only a complete run knows what failed; stopped/crashed runs leave the record as it was.
+        const left = new Set(failed);
+        try {
+          this.onFinished(account, failed, [...j.startIds].filter((id) => !left.has(id)));
+        } catch (e) {
+          message = `could not record the result: ${(e as Error).message}`;
+        }
+      }
       j.status = status;
       j.message = message;
       j.child = null;
