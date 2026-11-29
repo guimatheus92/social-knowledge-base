@@ -27,7 +27,7 @@ The image bundles **Node 24 + Python + gallery-dl + yt-dlp + ffmpeg**; the app c
 cd app && npm install && npm run dev                        # → http://localhost:3000
 ```
 
-In the app: point to your `cookies.txt`, **add a profile** (or paste a **video link** → downloads just that one) and hit **Play** (live progress). Toggle PT/EN at the top. The transcription/notes (the knowledge layer) run outside the UI — see below.
+In the app: point to your `cookies.txt`, **add a profile** (or paste a **video link** → downloads just that one) and hit **Download** (live progress). Toggle PT/EN at the top. Once the profile shows **Done**, follow **[Using the app — step by step](#using-the-app--step-by-step)**.
 
 ## How it works
 
@@ -94,6 +94,24 @@ npm run test                           # Vitest (engine/parsers)
 - **Multi-network:** profiles are grouped under their network, each with its own route (e.g. `/instagram`, which a profile's library returns to); a `SourceProvider` abstraction (Instagram + TikTok; YouTube via yt-dlp in progress) keeps the knowledge pipeline network-agnostic.
 - **Theme:** "Media Cinematic" (dark, glassy, coral→magenta→violet accent) — see [DESIGN.md](DESIGN.md).
 - **Manifest:** per-account **SQLite** in `manifests/<account>.db` (via `node:sqlite`) + a versionless JSON export `manifests/<account>.json`. Migration: `cd app && npx tsx src/server/migrate/importManifest.ts` (reconciles with the disk).
+
+### Using the app — step by step
+
+Each profile card (on `/instagram`), in order:
+
+| # | Where | What it does |
+|---|---|---|
+| 1 | **Download** button | Downloads everything still missing and **resumes** an interrupted run (skips what's on disk) — safe to click again. Card turns **Done**. |
+| 2 | Terminal (not in the UI) | `py scripts/transcribe_gpu.py <profile>` — bulk GPU transcription, resumable. Strongly recommended: without it each note falls back to the MCP's slower, weaker Whisper. |
+| 3 | **Generate missing notes (N)** | Runs Claude Code headless, **one video at a time**, for videos without a note (uses your Claude plan). The selector beside it sets the note language. |
+| 4 | Claude Code / terminal | Overview: `prompts/synthesize-overview.md`. Search: `py scripts/index_transcripts.py <profile>` → `py scripts/query.py "…"`. |
+
+Other buttons: **New posts** — later on, fetch only what's new at the top (stops at the first item you already have; to finish an interrupted download use **Download**). **Count** — estimate the profile size (extra requests, downloads nothing). **Library** — browse what's downloaded. The **Bulk** row does the same for every profile. When a download includes both the Posts and Reels tabs, reels land only in `reels/` (the Posts tab skips them).
+
+### Troubleshooting (Windows)
+
+- **`spawn python ENOENT` / "Python was not found"** (download ends instantly as Done/Error with nothing downloaded) — `python` resolves to the Microsoft Store alias (`WindowsApps\python.exe`). Point the app at the real interpreter in `app/.env.local` — `PYTHON_BIN=C:\path\to\python.exe` — and restart `npm run dev`; or disable the *python.exe / python3.exe* App execution aliases (Settings → Apps → Advanced app settings). In the terminal, use `py` instead of `python`.
+- **Page reloads in a loop** (endless F5; dev log spams `✓ Compiled`) — corrupted Turbopack dev cache, e.g. the dev server was killed mid-compile. Stop the server, delete `app/.next/dev`, start again. Stop it with **Ctrl+C**, not by killing the process.
 
 ## Note language
 
