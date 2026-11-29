@@ -9,6 +9,7 @@ import type { AccountSummary, Counts } from "@/lib/types";
 vi.mock("@/lib/api", () => ({
   api: {
     notesHealth: async () => ({ available: true }),
+    transcribeHealth: async () => ({ available: true }),
     getConfig: async () => ({ noteLanguage: "en" }),
     notesStatus: async () => ({ status: "idle", total: 0, done: 0, errors: 0 }),
   },

@@ -5,6 +5,7 @@
  * profiles (single GPU); the rest wait queued. Progress is read from disk.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, assertSafeSegment } from "@/server/paths";
 import { buildEnv } from "@/server/engine/ffmpeg";
@@ -13,15 +14,16 @@ import type { TranscribeJobStatus } from "@/lib/types";
 
 export type TranscribeCmd = (account: string) => { bin: string; args: string[] };
 
-const defaultCmd: TranscribeCmd = (account) => ({
-  bin: process.env.PYTHON_BIN || "python",
-  args: [join(ROOT, "scripts", "transcribe_gpu.py"), account],
-});
+const SCRIPT = join(ROOT, "scripts", "transcribe_gpu.py");
+const python = () => process.env.PYTHON_BIN || "python";
+const defaultCmd: TranscribeCmd = (account) => ({ bin: python(), args: [SCRIPT, account] });
 
 const RE_VIDEO_ERROR = /^\s*ERROR /;
 
 interface Job extends TranscribeJobStatus {
   child: ChildProcess | null;
+  /** Videos pending when the run started — progress and failures are measured against these. */
+  startIds: Set<string>;
 }
 
 export class TranscribeRunner {
@@ -30,18 +32,20 @@ export class TranscribeRunner {
 
   constructor(
     private cmd: TranscribeCmd = defaultCmd,
-    private pending: (account: string) => number = (a) => pendingTranscriptionIds(a).length,
+    private pendingIds: (account: string) => string[] = pendingTranscriptionIds,
   ) {}
 
   get(account: string): TranscribeJobStatus | null {
     const j = this.jobs.get(account);
     if (!j) return null;
-    const done = j.status === "queued" ? 0 : Math.min(j.total, Math.max(0, j.total - this.pending(account)));
+    // Live only while running; queued has nothing yet and a finished run is frozen.
+    const done = j.status === "running" ? j.total - this.stillPending(j) : j.done;
     return {
       account: j.account,
       status: j.status,
       total: j.total,
       done,
+      leftover: j.leftover,
       errors: j.errors,
       startedAt: j.startedAt,
       message: j.message,
@@ -58,10 +62,12 @@ export class TranscribeRunner {
       status: "queued",
       total: 0,
       done: 0,
+      leftover: 0,
       errors: 0,
       startedAt: null,
       message: null,
       child: null,
+      startIds: new Set(),
     });
     if (busy) this.queue.push(account);
     else this.run(account);
@@ -75,20 +81,38 @@ export class TranscribeRunner {
       this.queue = this.queue.filter((a) => a !== account);
       j.status = "stopped";
     } else if (j.status === "running") {
+      this.freeze(j);
       j.status = "stopped"; // set first: the close handler keeps it
       j.child?.kill();
     }
     return this.get(account);
   }
 
+  /** Profile deleted: kill/dequeue its run and forget it (a queued run would recreate its manifest). */
+  remove(account: string): void {
+    this.stop(account);
+    this.jobs.delete(account);
+  }
+
+  private stillPending(j: Job): number {
+    return this.pendingIds(j.account).filter((id) => j.startIds.has(id)).length;
+  }
+
+  private freeze(j: Job): void {
+    j.leftover = this.stillPending(j);
+    j.done = j.total - j.leftover;
+  }
+
   private run(account: string): void {
     const j = this.jobs.get(account)!;
     j.status = "running";
-    j.total = this.pending(account);
+    j.startIds = new Set(this.pendingIds(account));
+    j.total = j.startIds.size;
     j.startedAt = Date.now();
     let stderrTail = "";
     const finish = (status: TranscribeJobStatus["status"], message: string | null) => {
       if (j.status !== "running") return; // stopped, or already finished (error + close both fire)
+      this.freeze(j);
       j.status = status;
       j.message = message;
       j.child = null;
@@ -124,6 +148,34 @@ export class TranscribeRunner {
   }
 }
 
-// Singleton that survives Next dev HMR.
-const g = globalThis as typeof globalThis & { __skbTranscribeRunner?: TranscribeRunner };
-export const transcribeRunner: TranscribeRunner = (g.__skbTranscribeRunner ??= new TranscribeRunner());
+/**
+ * Is step ① possible on this machine? The script must be there (it isn't in the
+ * Docker image) and the interpreter must import faster-whisper. When it isn't,
+ * the UI says so and step ② is not locked behind it.
+ */
+export function canTranscribe(
+  o: { bin: string; args: string[]; script: string } = {
+    bin: python(),
+    args: ["-c", "import faster_whisper"],
+    script: SCRIPT,
+  },
+): Promise<boolean> {
+  if (!existsSync(o.script)) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    try {
+      const c = spawn(o.bin, o.args, { env: buildEnv(), windowsHide: true, stdio: "ignore" });
+      c.on("error", () => resolve(false));
+      c.on("close", (code) => resolve(code === 0));
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+let available: Promise<boolean> | null = null;
+/** Cached for the server's life (like notesHealth): install faster-whisper → restart the app. */
+export const transcribeAvailable = (): Promise<boolean> => (available ??= canTranscribe());
+
+// Singleton that survives Next dev HMR (bump the key when the class shape changes).
+const g = globalThis as typeof globalThis & { __skbTranscribeRunnerV2?: TranscribeRunner };
+export const transcribeRunner: TranscribeRunner = (g.__skbTranscribeRunnerV2 ??= new TranscribeRunner());

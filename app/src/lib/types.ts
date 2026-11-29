@@ -158,8 +158,10 @@ export interface TranscribeJobStatus {
   status: "queued" | "running" | "done" | "stopped" | "error";
   /** Videos pending when the run started. */
   total: number;
-  /** total − still pending (read from disk on each status read). */
+  /** This run's videos that got a transcript (live while running, frozen at the end). */
   done: number;
+  /** Frozen at the end: this run's videos still without a transcript (= failures). 0 while running. */
+  leftover: number;
   /** Videos the script failed on (stderr `ERROR <id>` lines). */
   errors: number;
   startedAt: number | null;

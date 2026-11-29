@@ -174,6 +174,7 @@ export const api = {
     jget<NotesJobStatus>(`/api/accounts/${encodeURIComponent(account)}/notes`),
   stopNotes: (account: string) =>
     jdel<NotesJobStatus>(`/api/accounts/${encodeURIComponent(account)}/notes`),
+  transcribeHealth: () => jget<{ available: boolean }>("/api/transcribe/health"),
   startTranscribe: (account: string) =>
     jpost<TranscribeJobStatus>(`/api/accounts/${encodeURIComponent(account)}/transcribe`),
   stopTranscribe: (account: string) =>

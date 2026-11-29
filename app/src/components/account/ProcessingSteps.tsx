@@ -1,9 +1,11 @@
 "use client";
 import { useId, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 
 import { NotesControl } from "@/components/account/NotesControl";
 import { TranscribeControl } from "@/components/account/TranscribeControl";
+import { api } from "@/lib/api";
 import { notesLocked } from "@/lib/transcribeGate";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
@@ -19,10 +21,17 @@ export function ProcessingSteps({ summary }: { summary: AccountSummary }) {
   const tr = summary.transcribe;
   const hasVideos = c.unnotedVideos + c.notedVideos > 0;
   const pending = c.untranscribedVideos;
-  const locked = notesLocked(pending, tr);
+  const { data: health } = useQuery({
+    queryKey: ["transcribe-health"],
+    queryFn: api.transcribeHealth,
+    staleTime: Infinity,
+  });
+  const available = health?.available ?? true; // until known, keep ② waiting (the safe side)
+  const locked = notesLocked(pending, tr, available);
   const transcribing = tr?.status === "running" || tr?.status === "queued";
 
-  const step1: StepState = !hasVideos ? "idle" : pending === 0 && !transcribing ? "done" : "active";
+  const step1: StepState =
+    !hasVideos || (!available && pending > 0) ? "idle" : pending === 0 && !transcribing ? "done" : "active";
   const step2: StepState =
     c.unnotedVideos === 0 ? (c.notedVideos > 0 ? "done" : "idle") : locked ? "locked" : "active";
 
@@ -35,7 +44,13 @@ export function ProcessingSteps({ summary }: { summary: AccountSummary }) {
         {/* Connector between the two markers (sits behind them). */}
         <span aria-hidden className="absolute top-3 bottom-3 left-3 w-px bg-border" />
         <Step n={1} state={step1} label={t("steps.transcribe")}>
-          <TranscribeControl account={summary.account} pending={pending} hasVideos={hasVideos} status={tr} />
+          <TranscribeControl
+            account={summary.account}
+            pending={pending}
+            hasVideos={hasVideos}
+            status={tr}
+            available={available}
+          />
         </Step>
         <Step n={2} state={step2} label={t("steps.notes")}>
           <NotesControl

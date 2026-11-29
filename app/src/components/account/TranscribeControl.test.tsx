@@ -12,16 +12,23 @@ const job = (over: Partial<TranscribeJobStatus>): TranscribeJobStatus => ({
   total: 255,
   done: 0,
   errors: 0,
+  leftover: 0,
   startedAt: Date.now(),
   message: null,
   ...over,
 });
 
-function renderControl(pending: number, status: TranscribeJobStatus | null, hasVideos = true) {
+function renderControl(pending: number, status: TranscribeJobStatus | null, hasVideos = true, available = true) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <I18nProvider>
-        <TranscribeControl account="acme" pending={pending} hasVideos={hasVideos} status={status} />
+        <TranscribeControl
+          account="acme"
+          pending={pending}
+          hasVideos={hasVideos}
+          status={status}
+          available={available}
+        />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -52,7 +59,8 @@ describe("TranscribeControl (step ①)", () => {
   });
 
   it("a finished run that left failures → shows how many failed and offers a retry", () => {
-    renderControl(2, job({ status: "done", done: 253, errors: 2 }));
+    // leftover, not stderr errors: a missing file fails without printing ERROR.
+    renderControl(2, job({ status: "done", done: 253, errors: 0, leftover: 2 }));
     expect(screen.getByText(/2 (failed|falharam)/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: /(transcribe|transcrever) \(2\)/i })).toBeTruthy();
   });
@@ -61,6 +69,12 @@ describe("TranscribeControl (step ①)", () => {
     renderControl(255, job({ status: "error", message: "spawn python ENOENT" }));
     expect(screen.getByText(/failed|falhou/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: /(transcribe|transcrever) \(255\)/i })).toBeTruthy();
+  });
+
+  it("transcription not possible here (no faster-whisper / Docker) → says so, no start button", () => {
+    renderControl(255, null, true, false);
+    expect(screen.getByText(/transcription not set up|transcrição não configurada/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /(transcribe|transcrever) \(/i })).toBeNull();
   });
 
   it("a profile without videos → nothing to transcribe", () => {

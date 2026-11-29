@@ -44,11 +44,17 @@ export function NetworkBulkBar({
 
   const unnotedVideos = accounts.reduce((n, a) => n + a.counts.unnotedVideos, 0);
   const unnotedAccounts = accounts.filter((a) => a.counts.unnotedVideos > 0).map((a) => a.account);
+  const { data: tHealth } = useQuery({
+    queryKey: ["transcribe-health"],
+    queryFn: api.transcribeHealth,
+    staleTime: Infinity,
+  });
+  const canTranscribe = tHealth?.available ?? true;
   const untranscribed = accounts.reduce((n, a) => n + a.counts.untranscribedVideos, 0);
   const transcribing = accounts.some((a) => a.transcribe?.status === "running" || a.transcribe?.status === "queued");
   // ② waits for ① on every profile that still has notes to make.
   const notesBlocked = accounts.some(
-    (a) => a.counts.unnotedVideos > 0 && notesLocked(a.counts.untranscribedVideos, a.transcribe),
+    (a) => a.counts.unnotedVideos > 0 && notesLocked(a.counts.untranscribedVideos, a.transcribe, canTranscribe),
   );
 
   const transcribeAll = useMutation({
@@ -119,7 +125,7 @@ export function NetworkBulkBar({
         {t("bulk.downloadAll")} ({accounts.length})
       </Button>
 
-      {(untranscribed > 0 || transcribing) && (
+      {canTranscribe && (untranscribed > 0 || transcribing) && (
         <Tooltip>
           <TooltipTrigger
             render={

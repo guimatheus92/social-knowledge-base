@@ -102,7 +102,7 @@ Each profile card (on `/instagram`), in order:
 | # | Where | What it does |
 |---|---|---|
 | 1 | **Download** button | Downloads everything still missing and **resumes** an interrupted run (skips what's on disk) — safe to click again. Card turns **Done**. |
-| 2 | **① Transcribe (N)** — card section *After downloading* | Bulk GPU transcription (runs `scripts/transcribe_gpu.py`), resumable; one profile at a time (others show *Queued*). Same thing from a terminal: `py scripts/transcribe_gpu.py <profile>`. |
+| 2 | **① Transcribe (N)** — card section *After downloading* | Bulk GPU transcription (runs `scripts/transcribe_gpu.py`), resumable; one profile at a time (others show *Queued*). Same thing from a terminal: `py scripts/transcribe_gpu.py <profile>`. Needs Python + faster-whisper on this machine — not in the Docker image, where the card shows *Transcription not set up* and ② stays available. |
 | 3 | **② Generate missing notes (N)** | Runs Claude Code headless, **one video at a time**, for videos without a note (uses your Claude plan). **Locked until ① is done** — without a transcript each note would fall back to the MCP's slower, weaker Whisper. The selector beside it sets the note language. |
 | 4 | Claude Code / terminal | Overview: `prompts/synthesize-overview.md`. Search: `py scripts/index_transcripts.py <profile>` → `py scripts/query.py "…"`. |
 

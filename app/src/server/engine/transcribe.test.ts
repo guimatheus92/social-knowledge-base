@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { TranscribeRunner } from "@/server/engine/transcribe";
+import { canTranscribe, TranscribeRunner } from "@/server/engine/transcribe";
 
 // Real child processes: `node -e <script>` stands in for transcribe_gpu.py.
 const SCRIPTS: Record<string, string> = {
@@ -9,7 +9,8 @@ const SCRIPTS: Record<string, string> = {
   quick: `process.exit(0)`,
 };
 const node = (a: string) => ({ bin: process.execPath, args: ["-e", SCRIPTS[a]] });
-const pending = (n: number) => () => n;
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `v${i}`);
+const pending = (n: number) => () => ids(n);
 const settled = (r: TranscribeRunner, a: string) =>
   vi.waitFor(() => expect(r.get(a)?.status).toMatch(/done|error|stopped/), { timeout: 5000 });
 
@@ -56,12 +57,59 @@ describe("TranscribeRunner", () => {
     expect(r.get("quick")?.status).toBe("done");
   });
 
-  it("done = total minus what is still pending", () => {
-    let left = 10;
+  it("while running, done = videos of this run that got a transcript (new downloads don't count)", () => {
+    let left = ["a", "b", "c", "d"];
     const r = new TranscribeRunner(node, () => left);
     r.start("slow");
-    left = 6;
-    expect(r.get("slow")).toMatchObject({ total: 10, done: 4 });
+    left = ["c", "d", "new1"]; // a, b transcribed; new1 downloaded mid-run
+    expect(r.get("slow")).toMatchObject({ total: 4, done: 2 });
     r.stop("slow");
+  });
+
+  it("a finished run freezes its leftover: this run's videos still without a transcript", async () => {
+    let left = ["a", "b", "c"];
+    const r = new TranscribeRunner(node, () => left);
+    r.start("quick");
+    left = ["c", "new1"]; // c failed; new1 arrived during the run → not a failure
+    await settled(r, "quick");
+    expect(r.get("quick")).toMatchObject({ status: "done", total: 3, done: 2, leftover: 1 });
+    left = []; // frozen: later disk changes don't rewrite a finished run
+    expect(r.get("quick")).toMatchObject({ done: 2, leftover: 1 });
+  });
+
+  it("remove drops a queued profile before it runs (deleted profile)", async () => {
+    const spawned: string[] = [];
+    const r = new TranscribeRunner((a) => (spawned.push(a), node(a)), pending(1));
+    r.start("slow");
+    r.start("quick");
+    r.remove("quick");
+    expect(r.get("quick")).toBeNull();
+    await settled(r, "slow");
+    expect(spawned).toEqual(["slow"]);
+  });
+
+  it("remove kills a running profile and forgets it", async () => {
+    const r = new TranscribeRunner(node, pending(1));
+    r.start("slow");
+    r.start("quick");
+    r.remove("slow");
+    expect(r.get("slow")).toBeNull();
+    await settled(r, "quick"); // the queue moves on
+  });
+});
+
+describe("canTranscribe (is ① possible on this machine?)", () => {
+  const here = process.execPath; // any existing file stands in for the script
+  it("true when the script exists and the interpreter can import faster-whisper", async () => {
+    expect(await canTranscribe({ bin: process.execPath, args: ["-e", "process.exit(0)"], script: here })).toBe(true);
+  });
+  it("false when faster-whisper isn't importable (exit ≠ 0)", async () => {
+    expect(await canTranscribe({ bin: process.execPath, args: ["-e", "process.exit(1)"], script: here })).toBe(false);
+  });
+  it("false when the script isn't there (e.g. the Docker image)", async () => {
+    expect(await canTranscribe({ bin: process.execPath, args: ["-e", "process.exit(0)"], script: "/nope/x.py" })).toBe(false);
+  });
+  it("false when there's no interpreter", async () => {
+    expect(await canTranscribe({ bin: "definitely-not-python-xyz", args: [], script: here })).toBe(false);
   });
 });

@@ -16,11 +16,14 @@ export function TranscribeControl({
   pending,
   hasVideos,
   status,
+  available,
 }: {
   account: string;
   pending: number;
   hasVideos: boolean;
   status: TranscribeJobStatus | null;
+  /** Python + faster-whisper + the script are on this machine (not in the Docker image). */
+  available: boolean;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -60,6 +63,17 @@ export function TranscribeControl({
     );
   }
 
+  if (!available && pending > 0) {
+    return (
+      <Tooltip>
+        <TooltipTrigger render={<span className="text-xs text-muted-foreground" />}>
+          {t("transcribe.unavailable")}
+        </TooltipTrigger>
+        <TooltipContent className="max-w-sm">{t("transcribe.unavailableTip")}</TooltipContent>
+      </Tooltip>
+    );
+  }
+
   if (pending === 0) {
     return hasVideos ? (
       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -85,11 +99,11 @@ export function TranscribeControl({
         />
         <TooltipContent>{t("transcribe.startTip")}</TooltipContent>
       </Tooltip>
-      {status?.status === "done" && status.errors > 0 && (
+      {status?.status === "done" && status.leftover > 0 && (
         <Tooltip>
           <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-chart-5" />}>
             <AlertTriangle className="size-3.5" />
-            {t("transcribe.failed", { n: status.errors })}
+            {t("transcribe.failed", { n: status.leftover })}
           </TooltipTrigger>
           <TooltipContent>{t("transcribe.failedTip")}</TooltipContent>
         </Tooltip>
