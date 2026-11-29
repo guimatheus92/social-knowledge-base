@@ -14,7 +14,7 @@ Download **all** of a creator's videos (incl. Highlights) and turn what they tea
 
 ## Brand Personality
 
-**Cinematic, precise, calm-under-load.** Voice is confident and technical without fuss; numbers, sizes, durations and ids read as honest **machine output** (monospace), never dressed up. The media (the creators' videos) is the hero — the chrome recedes behind it. Dark and glassy with a restrained warm accent. The emotional goal: the user feels **in command of a big, slow operation**, never overwhelmed by it or by the UI.
+**Cinematic, precise, calm-under-load.** Voice is confident and technical without fuss; numbers, sizes, durations and ids read as honest **machine output** (monospace), never dressed up. The media (the creators' videos) is the hero — the chrome recedes behind it. Dark and glassy by default (a light twin is one click away), with a restrained warm accent. The emotional goal: the user feels **in command of a big, slow operation**, never overwhelmed by it or by the UI.
 
 ## Anti-references
 
@@ -32,4 +32,4 @@ Download **all** of a creator's videos (incl. Highlights) and turn what they tea
 
 ## Accessibility & Inclusion
 
-Dark-only by design, but body text must clear **WCAG AA** (≥4.5:1) on the near-black surfaces — no light-gray "for elegance". Status is never color-only (icon + label + color together). Honor `prefers-reduced-motion` (already wired). Single local user on Windows, keyboard + mouse; bilingual UI (PT/EN).
+Dark by default with an opt-in light theme; body text must clear **WCAG AA** (≥4.5:1) in **both** themes — no light-gray "for elegance". Status is never color-only (icon + label + color together). Honor `prefers-reduced-motion` (already wired). Single local user on Windows, keyboard + mouse; bilingual UI (PT/EN).

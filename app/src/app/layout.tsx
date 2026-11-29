@@ -47,10 +47,12 @@ export default function RootLayout({
     // suppressHydrationWarning: browser extensions (e.g. ColorZilla adds
     // `cz-shortcut-listen` / Grammarly, dark-mode helpers) mutate <html>/<body>
     // attributes before React hydrates, which is harmless but trips the warning.
+    // It also covers next-themes, which sets the theme class (dark/light) on
+    // <html> before hydration.
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`dark ${clash.variable} ${hanken.variable} ${jetbrains.variable} h-full antialiased`}
+      className={`${clash.variable} ${hanken.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <body
         suppressHydrationWarning

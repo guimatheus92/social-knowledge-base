@@ -90,7 +90,7 @@ export function DeleteAccountButton({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <label className="flex items-start gap-2.5 rounded-lg border border-border bg-white/[0.03] px-3 py-2.5 text-sm">
+        <label className="flex items-start gap-2.5 rounded-lg border border-border bg-foreground/[0.03] px-3 py-2.5 text-sm">
           <input
             type="checkbox"
             checked={deleteFiles}

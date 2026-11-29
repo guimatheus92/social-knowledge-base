@@ -10,6 +10,7 @@ import { useGallery, type GalleryFilters } from "@/hooks/useGallery";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/i18n/I18nProvider";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { GalleryItem } from "@/lib/types";
 
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6";
@@ -79,6 +80,7 @@ export function GalleryView() {
             {t("gallery.subtitle", { n: formatNumber(total, locale) })}
           </p>
         </div>
+        <ThemeToggle className="ml-auto" />
       </header>
 
       <GalleryFilterBar value={filters} onChange={setFilters} />

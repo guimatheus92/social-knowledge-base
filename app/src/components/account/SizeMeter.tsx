@@ -26,7 +26,7 @@ export function SizeMeter({
         <span
           className={cn(
             "inline-flex items-center gap-1 text-muted-foreground",
-            low && "text-amber-400"
+            low && "text-amber-800 dark:text-amber-400"
           )}
         >
           <span aria-hidden>·</span>

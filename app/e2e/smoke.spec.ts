@@ -22,3 +22,25 @@ test("a library route renders its shell (header)", async ({ page }) => {
   await page.goto("/library/_smoke", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+test("theme toggle switches to light and survives a reload", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const html = page.locator("html");
+  await expect(html).toHaveClass(/\bdark\b/); // default theme
+
+  // Retry the click until React has hydrated the button (a click before that is a no-op).
+  const toggle = page.getByRole("button", { name: /light\/dark theme|tema claro\/escuro/i });
+  await expect(async () => {
+    await toggle.click();
+    await expect(html).toHaveClass(/\blight\b/, { timeout: 1000 });
+  }).toPass();
+  await expect(html).not.toHaveClass(/\bdark\b/);
+
+  // The saved choice is applied before paint on the next load (no flash back to
+  // dark): with the JS bundles blocked React never runs, so "light" can only come
+  // from the inline next-themes script.
+  await page.route("**/_next/static/chunks/**", (route) => route.abort());
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(html).toHaveClass(/\blight\b/);
+  await expect(html).not.toHaveClass(/\bdark\b/);
+});

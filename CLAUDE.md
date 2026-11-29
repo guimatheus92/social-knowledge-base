@@ -79,7 +79,7 @@ There is a **Next.js 16 + TypeScript + Tailwind 4 + shadcn/ui (Base UI)** app in
 - **Engine:** `app/src/server/engine/` — `galleryDl.ts` (spawn `python -m gallery_dl`, parse stdout, **seedArchive** to resume without re-downloading), `ffmpeg.ts` (injects ffmpeg into PATH), `jobManager.ts` (per-account jobs, tabs in parallel, serialization by cookies, SSE).
 - **Run:** `cd app && npm run dev` → http://localhost:3000. The login account's cookies live in `localStorage` (credential; do not version).
 - **Runs as a Node server** (`next start`/`next dev`, node runtime — NOT edge/serverless) because of the child processes + SSE.
-- **Theme/Design:** **Media Cinematic** direction (dark, glassy, coral→magenta→violet accent, Clash Display + Hanken + JetBrains Mono). Palette and tokens documented in [`DESIGN.md`](DESIGN.md); the source of truth for the tokens is `app/src/app/globals.css`. The section separator is the `BrandRule` (brand gradient).
+- **Theme/Design:** **Media Cinematic** direction (dark by default + an opt-in **light** theme via the header sun/moon toggle — `next-themes` puts `dark`/`light` on `<html>`; glassy, coral→magenta→violet accent, Clash Display + Hanken + JetBrains Mono). Palette and tokens documented in [`DESIGN.md`](DESIGN.md); the source of truth for the tokens is `app/src/app/globals.css`. The section separator is the `BrandRule` (brand gradient).
 
 ## MCP — video reading (frames + OCR + transcription)
 

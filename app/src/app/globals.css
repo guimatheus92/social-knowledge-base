@@ -55,8 +55,67 @@
   --radius-4xl: calc(var(--radius) * 2.4);
 }
 
-/* Cinematic, media-tinted dark. The app is dark-only, so :root === .dark. */
-:root,
+/* Two themes, switched by the class next-themes puts on <html> (the header
+   toggle). Dark is the default and the signature look: cinematic, media-tinted
+   near-black. Light is its daytime twin: an off-white tinted toward the brand
+   violet (not cream), white glass, the same coral/magenta/violet a step deeper
+   so text clears WCAG AA. :root holds the light values + shared tokens; .dark
+   overrides the colors. */
+:root {
+  /* Surfaces — off-white with a faint violet undertone */
+  --background: oklch(0.975 0.005 295);
+  --foreground: oklch(0.2 0.02 295);
+  --card: oklch(0.995 0.003 295);
+  --card-foreground: oklch(0.2 0.02 295);
+  --popover: oklch(0.995 0.003 295);
+  --popover-foreground: oklch(0.2 0.02 295);
+
+  /* Brand — the same hues, deeper for contrast on light */
+  --primary: oklch(0.58 0.215 12);
+  --primary-foreground: oklch(0.99 0.01 15);
+  --coral: oklch(0.57 0.21 12);
+  --magenta: oklch(0.57 0.21 350);
+  --violet: oklch(0.52 0.21 285);
+  --amber: oklch(0.56 0.12 70);
+  --cyan: oklch(0.52 0.1 218);
+  --good: oklch(0.52 0.14 152);
+
+  --secondary: oklch(0.935 0.012 290);
+  --secondary-foreground: oklch(0.2 0.02 295);
+  --muted: oklch(0.945 0.01 290);
+  --muted-foreground: oklch(0.47 0.022 295);
+  --accent: oklch(0.925 0.018 300);
+  --accent-foreground: oklch(0.2 0.02 295);
+
+  --destructive: oklch(0.55 0.21 25);
+
+  --border: oklch(0.2 0.02 295 / 11%);
+  --input: oklch(0.2 0.02 295 / 15%);
+  --ring: oklch(0.6 0.18 12);
+
+  --chart-1: oklch(0.6 0.215 12);
+  --chart-2: oklch(0.6 0.205 350);
+  --chart-3: oklch(0.55 0.205 285);
+  --chart-4: oklch(0.6 0.12 200);
+  --chart-5: oklch(0.68 0.14 80);
+
+  /* Atmosphere — the body glows, and the drop shadow under floating cards */
+  --glow-coral: oklch(0.665 0.214 12 / 0.1);
+  --glow-violet: oklch(0.62 0.205 285 / 0.09);
+  --shadow-color: oklch(0.3 0.04 295 / 0.22);
+
+  --radius: 0.9rem;
+
+  --sidebar: oklch(0.995 0.003 295);
+  --sidebar-foreground: oklch(0.2 0.02 295);
+  --sidebar-primary: oklch(0.58 0.215 12);
+  --sidebar-primary-foreground: oklch(0.99 0.01 15);
+  --sidebar-accent: oklch(0.925 0.018 300);
+  --sidebar-accent-foreground: oklch(0.2 0.02 295);
+  --sidebar-border: oklch(0.2 0.02 295 / 11%);
+  --sidebar-ring: oklch(0.6 0.18 12);
+}
+
 .dark {
   /* Surfaces — rich near-black with a faint violet undertone */
   --background: oklch(0.145 0.012 295);
@@ -95,7 +154,9 @@
   --chart-4: oklch(0.74 0.13 200);
   --chart-5: oklch(0.8 0.14 80);
 
-  --radius: 0.9rem;
+  --glow-coral: oklch(0.665 0.214 12 / 0.16);
+  --glow-violet: oklch(0.62 0.205 285 / 0.14);
+  --shadow-color: oklch(0 0 0 / 0.85);
 
   --sidebar: oklch(0.165 0.016 295);
   --sidebar-foreground: oklch(0.955 0.006 300);
@@ -116,11 +177,11 @@
   }
   body {
     @apply text-foreground;
-    /* Two soft media-tinted glows over rich black — the "atmosphere" the
+    /* Two soft media-tinted glows over the background — the "atmosphere" the
        backdrop needs so glass panels read as floating, not flat. */
     background:
-      radial-gradient(1150px 640px at 84% -16%, oklch(0.665 0.214 12 / 0.16), transparent 60%),
-      radial-gradient(940px 560px at -10% 4%, oklch(0.62 0.205 285 / 0.14), transparent 55%),
+      radial-gradient(1150px 640px at 84% -16%, var(--glow-coral), transparent 60%),
+      radial-gradient(940px 560px at -10% 4%, var(--glow-violet), transparent 55%),
       var(--background);
     background-attachment: fixed;
   }
@@ -207,12 +268,12 @@
 .md-body strong { color: var(--foreground); font-weight: 600; }
 .md-body code {
   font-family: var(--font-mono); font-size: 0.85em;
-  background: oklch(1 0 0 / 0.06); padding: 1px 5px; border-radius: 4px;
+  background: color-mix(in oklch, var(--foreground) 6%, transparent); padding: 1px 5px; border-radius: 4px;
 }
-.md-body pre { overflow-x: auto; background: oklch(1 0 0 / 0.05); padding: 0.8em; border-radius: 8px; }
+.md-body pre { overflow-x: auto; background: color-mix(in oklch, var(--foreground) 5%, transparent); padding: 0.8em; border-radius: 8px; }
 .md-body table { width: 100%; border-collapse: collapse; margin: 0.7em 0; font-size: 0.9em; }
 .md-body th, .md-body td { border: 1px solid var(--border); padding: 4px 9px; text-align: left; }
-.md-body th { background: oklch(1 0 0 / 0.04); font-weight: 600; }
+.md-body th { background: color-mix(in oklch, var(--foreground) 4%, transparent); font-weight: 600; }
 .md-body blockquote {
   border-left: 2px solid var(--coral); padding-left: 0.8em; margin: 0.6em 0; color: var(--muted-foreground);
 }

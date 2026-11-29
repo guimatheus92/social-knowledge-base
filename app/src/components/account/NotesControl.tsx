@@ -111,7 +111,7 @@ export function NotesControl({
   if (unnoted === 0) {
     return noted > 0 ? (
       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Check className="size-3.5 text-emerald-400" />
+        <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
         {t("notes.allDone")}
       </span>
     ) : (

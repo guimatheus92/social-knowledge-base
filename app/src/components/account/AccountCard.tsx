@@ -152,14 +152,14 @@ export function AccountCard({
         </div>
 
         {counting ? (
-          <span className="text-xs text-amber-400">
+          <span className="text-xs text-amber-800 dark:text-amber-400">
             {t("card.counting", { n: formatNumber(snapshot?.discovered ?? 0, locale) })}
           </span>
         ) : est != null ? (
           <span className="text-xs text-muted-foreground">
             {t("card.profileEstimate", { n: formatNumber(est, locale) })} ·{" "}
             {remaining === 0 ? (
-              <span className="text-emerald-400">{t("card.allDownloaded")}</span>
+              <span className="text-emerald-700 dark:text-emerald-400">{t("card.allDownloaded")}</span>
             ) : (
               <span>{t("card.remaining", { n: formatNumber(remaining ?? 0, locale) })}</span>
             )}

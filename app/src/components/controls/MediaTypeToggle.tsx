@@ -49,7 +49,7 @@ export function MediaTypeToggle({
                   >
                     <Icon className="size-4" />
                     <span className="text-sm">{label}</span>
-                    {selected && <Check className="size-4 text-green-400" aria-hidden />}
+                    {selected && <Check className="size-4 text-green-700 dark:text-green-400" aria-hidden />}
                   </ToggleGroupItem>
                 }
               />
