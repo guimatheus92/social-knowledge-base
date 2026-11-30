@@ -13,6 +13,7 @@ import { isAbsolute, join } from "node:path";
 import { ROOT, assertSafeSegment } from "@/server/paths";
 import * as repo from "@/server/db/repository";
 import { getAnalysisConfig } from "@/server/config/mcp";
+import { runWithLimit } from "@/server/engine/pool";
 import { DEFAULT_NOTE_LANG, noteLangEnglish } from "@/lib/languages";
 import type { BulkNotesStatus, NotesJobStatus } from "@/lib/types";
 
@@ -41,6 +42,30 @@ const NOTE_TOOLS = [
   "Glob",
   "Grep",
 ].join(",");
+
+/**
+ * The headless note session. Sonnet by default (NOTES_MODEL overrides). Loads ONLY the
+ * project's settings and MCP: the user's plugins, hooks and global MCPs added ~30% more
+ * context to every turn (measured 62k → 44k tokens) and ~3 s of startup per note.
+ */
+export function noteArgs(): string[] {
+  return [
+    "-p",
+    "--output-format", "json",
+    "--model", process.env.NOTES_MODEL || "sonnet",
+    "--setting-sources", "project,local",
+    "--strict-mcp-config",
+    "--mcp-config", ".mcp.json", // relative: cwd is ROOT (and shell:true would split a path with spaces)
+    "--permission-mode", "acceptEdits",
+    "--allowedTools", NOTE_TOOLS,
+  ];
+}
+
+/** Notes generated in parallel (each is an independent Claude session). NOTES_CONCURRENCY overrides. */
+export function notesConcurrency(): number {
+  const n = Number.parseInt(process.env.NOTES_CONCURRENCY ?? "", 10);
+  return Number.isNaN(n) ? 3 : Math.max(1, n);
+}
 
 let claudeOk: boolean | null = null;
 
@@ -116,11 +141,7 @@ export function generateNote(
     try {
       // shell:true to resolve the Windows `.cmd` shim; the prompt goes via stdin
       // (not as an argv string) so there's nothing for the shell to re-parse.
-      child = spawn(
-        CLAUDE,
-        ["-p", "--output-format", "json", "--permission-mode", "acceptEdits", "--allowedTools", NOTE_TOOLS],
-        { cwd: ROOT, env: process.env, windowsHide: true, shell: true, signal },
-      );
+      child = spawn(CLAUDE, noteArgs(), { cwd: ROOT, env: process.env, windowsHide: true, shell: true, signal });
       child.stdin?.write(prompt);
       child.stdin?.end();
     } catch (e) {
@@ -164,8 +185,8 @@ export function generateNote(
 /** Generates one note AND records it in the manifest (status=read + note_path). */
 // Note generations in flight, keyed account:postId. Pinned to globalThis so the
 // guard survives Next dev HMR. Stops the SAME note being generated twice when the
-// batch and the per-video button overlap — each run is minutes of Opus + a file
-// write to the same path.
+// batch and the per-video button overlap — each run is a full Claude session + a
+// file write to the same path.
 const notesGlobal = globalThis as typeof globalThis & { __skbNotesInFlight?: Set<string> };
 const inFlight = (notesGlobal.__skbNotesInFlight ??= new Set<string>());
 
@@ -188,7 +209,7 @@ interface NotesJob extends NotesJobStatus {
   abort: AbortController;
 }
 
-/** Sequential per-account note runner (one Claude session at a time). Singleton across HMR. */
+/** Per-account note runner: up to notesConcurrency() Claude sessions at once. Singleton across HMR. */
 class NotesRunner {
   private jobs = new Map<string, NotesJob>();
   /** A cross-account bulk run (accounts processed one at a time). */
@@ -244,9 +265,9 @@ class NotesRunner {
   private async run(job: NotesJob, postIds: string[]): Promise<void> {
     // Resolve the batch language once (per-account override → global default).
     const lang = resolveNoteLanguage(job.account);
-    for (const postId of postIds) {
-      if (job.abort.signal.aborted) break;
-      job.current = postId;
+    // Independent sessions, one per video → run several at once (each writes its own .md).
+    await runWithLimit(postIds, notesConcurrency(), job.abort.signal, async (postId) => {
+      job.current = postId; // with parallel notes: the latest one started
       const r = await generateAndRecord(job.account, postId, job.abort.signal, lang);
       if (r.ok) {
         job.done += 1;
@@ -255,7 +276,7 @@ class NotesRunner {
         job.recentLog.push(`${postId}: ${r.error}`);
         if (job.recentLog.length > 50) job.recentLog.shift();
       }
-    }
+    });
     job.current = null;
     job.status = job.abort.signal.aborted ? "stopped" : job.errors > 0 && job.done === 0 ? "error" : "done";
     try {

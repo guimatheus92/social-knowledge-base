@@ -50,20 +50,43 @@ export function NetworkBulkBar({
     staleTime: Infinity,
   });
   const canTranscribe = tHealth?.available ?? true;
-  const untranscribed = accounts.reduce((n, a) => n + a.counts.untranscribedVideos, 0);
-  const transcribing = accounts.some((a) => a.transcribe?.status === "running" || a.transcribe?.status === "queued");
+  const inLine = (a: AccountSummary) => a.transcribe?.status === "running" || a.transcribe?.status === "queued";
+  // Profiles with new videos; a run takes all of a profile's untranscribed videos, so its known
+  // failures are retried too and counted. Profiles with only known failures: Retry on their card.
+  const newWork = (a: AccountSummary) => a.counts.untranscribedVideos - a.counts.transcribeFailedVideos;
+  const toQueue = accounts.filter((a) => !inLine(a) && newWork(a) > 0);
+  const toQueueVideos = toQueue.reduce((n, a) => n + a.counts.untranscribedVideos, 0);
+  const transcribing = accounts.some(inLine);
   // ② waits for ① on every profile that still has notes to make.
   const notesBlocked = accounts.some(
-    (a) => a.counts.unnotedVideos > 0 && notesLocked(a.counts.untranscribedVideos, a.transcribe, canTranscribe),
+    (a) =>
+      a.counts.unnotedVideos > 0 &&
+      notesLocked(a.counts.untranscribedVideos, a.counts.transcribeFailedVideos, a.transcribe, canTranscribe),
   );
 
   const transcribeAll = useMutation({
-    // The runner queues them: one profile on the GPU at a time.
+    // The runner queues them (one profile on the GPU at a time); like downloadAll, one
+    // profile failing to start doesn't stop the rest — it's reported at the end.
     mutationFn: async () => {
-      for (const a of accounts) if (a.counts.untranscribedVideos > 0) await api.startTranscribe(a.account);
+      let started = 0;
+      const failed: string[] = [];
+      for (const a of toQueue) {
+        try {
+          await api.startTranscribe(a.account);
+          started += 1;
+        } catch {
+          failed.push(a.account);
+        }
+      }
+      return { started, failed };
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: ({ started, failed }) => {
+      if (started > 0) toast.success(t("bulk.transcribeStarted", { n: started }));
+      if (failed.length > 0) {
+        toast.error(t("bulk.transcribeFailed", { accounts: failed.map((a) => `@${a}`).join(", ") }));
+      }
+      qc.invalidateQueries({ queryKey: ["accounts"] });
+    },
   });
 
   const downloadAll = useMutation({
@@ -125,7 +148,7 @@ export function NetworkBulkBar({
         {t("bulk.downloadAll")} ({accounts.length})
       </Button>
 
-      {canTranscribe && (untranscribed > 0 || transcribing) && (
+      {canTranscribe && (toQueueVideos > 0 || transcribing) && (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -133,14 +156,15 @@ export function NetworkBulkBar({
                 variant="outline"
                 size="sm"
                 onClick={() => transcribeAll.mutate()}
-                disabled={transcribeAll.isPending || transcribing}
+                disabled={transcribeAll.isPending || toQueueVideos === 0}
               >
-                {transcribeAll.isPending || transcribing ? (
+                {transcribeAll.isPending || toQueueVideos === 0 ? (
                   <Loader2 className="animate-spin" />
                 ) : (
                   <StepMarker n={1} state="active" className="size-4 text-[10px]" />
                 )}
-                {t("bulk.transcribeAll")} ({untranscribed})
+                {t("bulk.transcribeAll")}
+                {toQueueVideos > 0 && ` (${toQueueVideos})`}
               </Button>
             }
           />

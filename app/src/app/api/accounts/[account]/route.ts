@@ -1,6 +1,6 @@
 import { z } from "zod";
 import * as repo from "@/server/db/repository";
-import { jobManager } from "@/server/engine/jobManager";
+import { accountSummary as summary } from "@/server/accountSummary";
 import { NOTE_LANG_CODES } from "@/lib/languages";
 import { capitalize } from "@/lib/format";
 import { deleteAccount } from "@/server/engine/deletion";
@@ -8,12 +8,6 @@ import type { MediaType, Tab } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function summary(account: string) {
-  const a = repo.getAccount(account);
-  if (!a) return null;
-  return { ...a, counts: repo.getCounts(account), job: jobManager.get(account) };
-}
 
 export async function GET(
   _req: Request,

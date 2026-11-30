@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS item (
   read_at       TEXT,
   note_path     TEXT,
   error         TEXT,
-  download_ms   INTEGER
+  download_ms   INTEGER,
+  transcribe_failed_at TEXT                                 -- last finished transcription run failed on it (null = ok / not tried)
 );
 CREATE INDEX IF NOT EXISTS idx_item_status       ON item(status);
 CREATE INDEX IF NOT EXISTS idx_item_origin_media ON item(origin, media_type);

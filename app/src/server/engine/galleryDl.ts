@@ -325,6 +325,7 @@ export function runTab(o: TabRunOptions): Promise<TabRunResult> {
         status: "downloaded",
         downloadedAt: new Date(now).toISOString(),
         downloadMs: elapsedMs,
+        freshFile: true,
       });
       // Pre-generate the poster (background, capped) so the gallery is instant later.
       if (m.mediaType === "video") {
@@ -344,8 +345,11 @@ export function runTab(o: TabRunOptions): Promise<TabRunResult> {
     });
 
     child.on("error", (e) => {
-      o.emit({ t: "log", level: "error", msg: `[${o.tab}] spawn failed: ${e.message}` });
-      result.errors += 1;
+      // Stop aborts the signal and Node reports it here as an AbortError — that's not a failure.
+      if (!o.signal.aborted) {
+        o.emit({ t: "log", level: "error", msg: `[${o.tab}] spawn failed: ${e.message}` });
+        result.errors += 1;
+      }
       o.emit({ t: "tab_done", tab: o.tab, downloaded: result.downloaded, skipped: result.skipped, errors: result.errors });
       resolve(result);
     });

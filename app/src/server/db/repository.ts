@@ -1,11 +1,12 @@
 /** Repository: all SQLite manifest queries (single writer = Node). */
-import { writeFileSync, existsSync, readdirSync } from "node:fs";
+import { writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DOWNLOADS, MANIFESTS } from "@/server/paths";
 import { openDb, isDeleting } from "@/server/db/sqlite";
 import type {
   Account,
   Counts,
+  TranscriptionCounts,
   Item,
   ItemStatus,
   MediaType,
@@ -182,6 +183,8 @@ export interface ItemInput {
   downloadedAt?: string | null;
   downloadMs?: number | null;
   error?: string | null;
+  /** A file was just downloaded for it: a new file is no longer a known transcription failure. */
+  freshFile?: boolean;
 }
 
 /**
@@ -208,6 +211,7 @@ export function upsertItem(account: string, it: ItemInput): void {
          downloaded_at=COALESCE(item.downloaded_at, excluded.downloaded_at),
          download_ms=COALESCE(excluded.download_ms, item.download_ms),
          error=excluded.error,
+         transcribe_failed_at=CASE WHEN ? THEN NULL ELSE item.transcribe_failed_at END,
          status=CASE WHEN item.status IN ('read','reading') THEN item.status ELSE excluded.status END`,
     )
     .run(
@@ -225,6 +229,7 @@ export function upsertItem(account: string, it: ItemInput): void {
       it.downloadedAt ?? null,
       it.downloadMs ?? null,
       it.error ?? null,
+      it.freshFile ? 1 : 0,
     );
 }
 
@@ -302,7 +307,6 @@ export function getCounts(account: string): Counts {
     unnotedVideos: 0,
     notedVideos: 0,
     notesOnly: 0,
-    untranscribedVideos: 0,
   };
   for (const r of rows) {
     const n = num(r.n);
@@ -332,8 +336,34 @@ export function getCounts(account: string): Counts {
     )
     .get() as { n: number } | undefined;
   counts.notesOnly = num(noteOnlyRow?.n);
-  counts.untranscribedVideos = pendingTranscriptionIds(account).length;
   return counts;
+}
+
+// ponytail: keyed by the folder's mtime (a new .txt bumps it). On a filesystem that doesn't
+// bump a folder's mtime (some network shares) counts lag until the next change — drop the cache there.
+const transcriptListing = new Map<string, { mtimeMs: number; listedAt: number; ids: Set<string> }>();
+// A listing taken within this long of the folder's last change may have missed a file created
+// in the same timestamp tick (git's "racy clean"); re-list until the folder has been quiet longer.
+// 2 s also covers FAT/exFAT's 2-second mtime granularity.
+const RACY_MS = 2000;
+
+/** Post ids that have `downloads/<account>/transcripts/<id>.txt`; lists the folder only when it changed. */
+function transcribedIds(account: string): Set<string> {
+  const dir = join(DOWNLOADS, account, "transcripts");
+  let mtimeMs: number;
+  try {
+    mtimeMs = statSync(dir).mtimeMs;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; // unreadable ≠ empty
+    transcriptListing.delete(account); // no folder yet → nothing transcribed
+    return new Set();
+  }
+  const hit = transcriptListing.get(account);
+  if (hit && hit.mtimeMs === mtimeMs && hit.listedAt - mtimeMs > RACY_MS) return hit.ids;
+  const listedAt = Date.now(); // before reading: a file landing mid-read keeps the entry "racy"
+  const ids = new Set(readdirSync(dir).filter((f) => f.endsWith(".txt")).map((f) => f.slice(0, -4)));
+  transcriptListing.set(account, { mtimeMs, listedAt, ids });
+  return ids;
 }
 
 /**
@@ -341,12 +371,50 @@ export function getCounts(account: string): Counts {
  * downloaded (not yet noted) videos without `downloads/<account>/transcripts/<id>.txt`.
  */
 export function pendingTranscriptionIds(account: string): string[] {
-  const dir = join(DOWNLOADS, account, "transcripts");
-  const done = new Set(existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".txt")) : []);
+  const done = transcribedIds(account);
   const rows = openDb(account)
     .prepare("SELECT post_id FROM item WHERE media_type = 'video' AND status = 'downloaded'")
     .all() as { post_id: string }[];
-  return rows.map((r) => r.post_id).filter((id) => !done.has(`${id}.txt`));
+  return rows.map((r) => r.post_id).filter((id) => !done.has(id));
+}
+
+/**
+ * Transcription counts. Lists the transcripts folder (cached by its mtime), so it stays out of the
+ * DB-only getCounts (/disk, /stats, deletion): used by the profile summary and the JSON export.
+ */
+export function getTranscriptionCounts(account: string): TranscriptionCounts {
+  const done = transcribedIds(account);
+  const rows = openDb(account)
+    .prepare(
+      "SELECT post_id, transcribe_failed_at FROM item WHERE media_type = 'video' AND status = 'downloaded'",
+    )
+    .all() as { post_id: string; transcribe_failed_at: string | null }[];
+  const pending = rows.filter((r) => !done.has(r.post_id));
+  return {
+    untranscribedVideos: pending.length,
+    transcribeFailedVideos: pending.filter((r) => r.transcribe_failed_at).length,
+  };
+}
+
+/**
+ * Records a finished transcription run: its videos still without a transcript failed
+ * (marked now), the rest succeeded (mark cleared). Lives in the manifest so a restart
+ * doesn't forget a video that always fails.
+ */
+export function markTranscribeResult(account: string, failedIds: string[], okIds: string[]): void {
+  const db = openDb(account);
+  const now = new Date().toISOString();
+  const fail = db.prepare("UPDATE item SET transcribe_failed_at = ? WHERE post_id = ?");
+  const ok = db.prepare("UPDATE item SET transcribe_failed_at = NULL WHERE post_id = ?");
+  db.exec("BEGIN");
+  try {
+    for (const id of failedIds) fail.run(now, id);
+    for (const id of okIds) ok.run(id);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
 }
 
 /** Predicate-only filters (membership, not order/page) shared by the listers below. */
@@ -458,6 +526,7 @@ export function exportJson(account: string): string {
       read_at: r.read_at,
       note: r.note_path,
       error: r.error,
+      transcribe_failed_at: r.transcribe_failed_at ?? null,
     };
   }
   const out = {
@@ -465,7 +534,7 @@ export function exportJson(account: string): string {
     save_path: acc?.savePath ?? null,
     last_synced_at: acc?.lastSyncedAt ?? null,
     elapsed_seconds: acc?.elapsedSeconds ?? 0,
-    counts: getCounts(account),
+    counts: { ...getCounts(account), ...getTranscriptionCounts(account) },
     videos,
   };
   const path = join(MANIFESTS, `${account}.json`);
