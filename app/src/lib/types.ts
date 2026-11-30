@@ -85,8 +85,14 @@ export interface Counts {
   notedVideos: number;
   /** Note-only videos: noted but their media was freed (read + no file on disk). */
   notesOnly: number;
+}
+
+/** Transcription counts (read from the transcripts folder) — only where a screen shows them. */
+export interface TranscriptionCounts {
   /** Downloaded videos with no transcript yet (what transcribe_gpu.py would still do). */
   untranscribedVideos: number;
+  /** Of those, the ones the last finished run failed on (recorded in the manifest; survive a restart). */
+  transcribeFailedVideos: number;
 }
 
 /* ---- Job types (shared server↔UI; no runtime) ---- */
@@ -133,9 +139,9 @@ export interface JobSnapshot {
   recentLog: string[];
 }
 
-/** Per-account summary returned by GET /api/accounts. */
+/** Per-account summary returned by every /api/accounts response (server/accountSummary.ts). */
 export interface AccountSummary extends Account {
-  counts: Counts;
+  counts: Counts & TranscriptionCounts;
   job: JobSnapshot | null;
   /** Latest transcription run this server session (null = none). */
   transcribe: TranscribeJobStatus | null;
@@ -160,8 +166,6 @@ export interface TranscribeJobStatus {
   total: number;
   /** This run's videos that got a transcript (live while running, frozen at the end). */
   done: number;
-  /** Frozen at the end: this run's videos still without a transcript (= failures). 0 while running. */
-  leftover: number;
   /** Videos the script failed on (stderr `ERROR <id>` lines). */
   errors: number;
   startedAt: number | null;

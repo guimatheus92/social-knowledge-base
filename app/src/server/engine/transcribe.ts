@@ -7,9 +7,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { ROOT, assertSafeSegment } from "@/server/paths";
 import { buildEnv } from "@/server/engine/ffmpeg";
-import { pendingTranscriptionIds } from "@/server/db/repository";
+import { markTranscribeResult, pendingTranscriptionIds } from "@/server/db/repository";
 import type { TranscribeJobStatus } from "@/lib/types";
 
 export type TranscribeCmd = (account: string) => { bin: string; args: string[] };
@@ -33,6 +34,8 @@ export class TranscribeRunner {
   constructor(
     private cmd: TranscribeCmd = defaultCmd,
     private pendingIds: (account: string) => string[] = pendingTranscriptionIds,
+    /** A run that went through every video records which of them failed / succeeded. */
+    private onFinished: (account: string, failedIds: string[], okIds: string[]) => void = markTranscribeResult,
   ) {}
 
   get(account: string): TranscribeJobStatus | null {
@@ -45,7 +48,6 @@ export class TranscribeRunner {
       status: j.status,
       total: j.total,
       done,
-      leftover: j.leftover,
       errors: j.errors,
       startedAt: j.startedAt,
       message: j.message,
@@ -62,7 +64,6 @@ export class TranscribeRunner {
       status: "queued",
       total: 0,
       done: 0,
-      leftover: 0,
       errors: 0,
       startedAt: null,
       message: null,
@@ -98,9 +99,11 @@ export class TranscribeRunner {
     return this.pendingIds(j.account).filter((id) => j.startIds.has(id)).length;
   }
 
-  private freeze(j: Job): void {
-    j.leftover = this.stillPending(j);
-    j.done = j.total - j.leftover;
+  /** Freezes progress; returns this run's videos still without a transcript. */
+  private freeze(j: Job): string[] {
+    const left = this.pendingIds(j.account).filter((id) => j.startIds.has(id));
+    j.done = j.total - left.length;
+    return left;
   }
 
   private run(account: string): void {
@@ -112,7 +115,18 @@ export class TranscribeRunner {
     let stderrTail = "";
     const finish = (status: TranscribeJobStatus["status"], message: string | null) => {
       if (j.status !== "running") return; // stopped, or already finished (error + close both fire)
-      this.freeze(j);
+      const failed = this.freeze(j);
+      if (status === "done") {
+        // Only a complete run knows what failed; stopped/crashed runs leave the record as it was.
+        const left = new Set(failed);
+        try {
+          this.onFinished(account, failed, [...j.startIds].filter((id) => !left.has(id)));
+        } catch (e) {
+          // Unsaved failures would be forgotten: say so instead of reporting a clean run.
+          status = "error";
+          message = `could not record the result: ${(e as Error).message}`;
+        }
+      }
       j.status = status;
       j.message = message;
       j.child = null;
@@ -128,11 +142,13 @@ export class TranscribeRunner {
       return;
     }
     j.child = child;
-    child.stderr?.setEncoding("utf-8");
-    child.stderr?.on("data", (chunk: string) => {
-      for (const line of chunk.split(/\r?\n/)) if (RE_VIDEO_ERROR.test(line)) j.errors += 1;
-      stderrTail = (stderrTail + chunk).slice(-400);
-    });
+    // Line by line (like galleryDl's stdout): a pipe chunk can end mid-line.
+    if (child.stderr) {
+      createInterface({ input: child.stderr }).on("line", (line) => {
+        if (RE_VIDEO_ERROR.test(line)) j.errors += 1;
+        stderrTail = `${stderrTail}${line}\n`.slice(-400);
+      });
+    }
     child.stdout?.resume(); // progress comes from disk; drain so the pipe never blocks
     child.on("error", (e) => finish("error", e.message));
     child.on("close", (code) => {
@@ -177,5 +193,5 @@ let available: Promise<boolean> | null = null;
 export const transcribeAvailable = (): Promise<boolean> => (available ??= canTranscribe());
 
 // Singleton that survives Next dev HMR (bump the key when the class shape changes).
-const g = globalThis as typeof globalThis & { __skbTranscribeRunnerV2?: TranscribeRunner };
-export const transcribeRunner: TranscribeRunner = (g.__skbTranscribeRunnerV2 ??= new TranscribeRunner());
+const g = globalThis as typeof globalThis & { __skbTranscribeRunnerV3?: TranscribeRunner };
+export const transcribeRunner: TranscribeRunner = (g.__skbTranscribeRunnerV3 ??= new TranscribeRunner());

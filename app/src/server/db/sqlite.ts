@@ -26,18 +26,24 @@ export function openDb(account: string): DatabaseSync {
   mkdirSync(MANIFESTS, { recursive: true });
   const db = new DatabaseSync(dbPath(account));
   db.exec(SCHEMA);
-  // Idempotent column migrations: upgrade manifests created before a column
-  // existed. New databases already get these from SCHEMA above.
-  for (const col of [
-    "estimated_total INTEGER",
-    "network TEXT NOT NULL DEFAULT 'instagram'",
-    "note_language TEXT",
-    "category TEXT",
+  // Column migrations: upgrade manifests created before a column existed (new
+  // databases already get these from SCHEMA above). Only a missing column is
+  // added; any other failure stops the open instead of leaving it half-upgraded.
+  for (const [table, col] of [
+    ["account", "estimated_total INTEGER"],
+    ["account", "network TEXT NOT NULL DEFAULT 'instagram'"],
+    ["account", "note_language TEXT"],
+    ["account", "category TEXT"],
+    ["item", "transcribe_failed_at TEXT"],
   ]) {
+    const name = col.split(" ")[0];
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (cols.some((c) => c.name === name)) continue;
     try {
-      db.exec(`ALTER TABLE account ADD COLUMN ${col}`);
-    } catch {
-      /* column already exists */
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`);
+    } catch (e) {
+      db.close();
+      throw new Error(`manifest ${account}: could not add ${table}.${name}: ${(e as Error).message}`);
     }
   }
   cache.set(account, db);
