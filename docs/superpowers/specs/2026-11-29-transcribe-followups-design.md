@@ -1,7 +1,7 @@
 # Transcription follow-ups — design (short)
 
 Follow-up to `2026-11-28-transcribe-step-design.md` (PR #15): the six minor issues its final review deferred.
-No version bump. Full sweep (precedent, reading log, inventory) and execution table:
+No version bump. Plan (tasks, review focus, sweep record):
 `docs/superpowers/plans/2026-11-29-transcribe-followups.md`.
 
 ## Why
@@ -22,4 +22,6 @@ No version bump. Full sweep (precedent, reading log, inventory) and execution ta
 Step ② is locked iff a transcription is running/queued for the profile, or (transcription is available on this
 machine and) some untranscribed video is **not** a recorded failure. A run that ends `done` records its failures
 (its videos still without a transcript) and clears the mark of the ones that succeeded; stopped/failed runs record
-nothing.
+nothing. If that record can't be saved (e.g. the manifest is locked by another program), the run ends as an
+**error** with the reason instead of `done` (decided on PR #17 review). Only a file gallery-dl actually downloads
+clears a mark; re-recording an item (e.g. re-running the manifest import) keeps it.
