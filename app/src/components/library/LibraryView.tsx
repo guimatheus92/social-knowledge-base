@@ -13,6 +13,7 @@ import { useStats } from "@/hooks/useAccounts";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/i18n/I18nProvider";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { ItemFilters } from "@/hooks/useItems";
 import type { Item } from "@/lib/types";
 
@@ -107,12 +108,13 @@ export function LibraryView({ account }: { account: string }) {
             {t("library.itemsInBase", { n: formatNumber(total, locale) })}
           </p>
         </div>
+        <ThemeToggle className="ml-auto" />
       </header>
 
       <SearchFilterBar value={filters} onChange={setFilters} />
 
       {selectMode ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-white/[0.03] px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-foreground/[0.03] px-3 py-2 text-sm">
           <span className="text-muted-foreground">{t("delete.selectedCount", { n: selected.size })}</span>
           <Button variant="ghost" size="sm" onClick={selectAll} disabled={selectingAll}>
             {selectingAll ? <Loader2 className="animate-spin" /> : <CheckCheck />}

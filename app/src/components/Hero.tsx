@@ -49,7 +49,7 @@ export function Hero({ accounts }: { accounts: AccountSummary[] | undefined }) {
         {tints.map((tint, i) => (
           <div
             key={i}
-            className={`hero-tile h-[78%] w-[14%] shrink-0 rounded-2xl bg-gradient-to-b ${tint} ring-1 ring-white/10`}
+            className={`hero-tile h-[78%] w-[14%] shrink-0 rounded-2xl bg-gradient-to-b ${tint} ring-1 ring-foreground/10`}
             style={{ "--y0": `${i % 2 ? 16 : -10}px`, animationDelay: `${i * 0.5}s` } as CSSProperties}
           />
         ))}

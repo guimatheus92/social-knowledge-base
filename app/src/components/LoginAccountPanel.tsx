@@ -14,8 +14,8 @@ import { useT } from "@/i18n/I18nProvider";
 type LoginStatus = "valid" | "expired" | "unknown";
 
 const STATUS_BADGE: Record<LoginStatus, { labelKey: string; className: string }> = {
-  valid: { labelKey: "login.statusValid", className: "bg-emerald-500/15 text-emerald-400" },
-  expired: { labelKey: "login.statusExpired", className: "bg-red-500/15 text-red-400" },
+  valid: { labelKey: "login.statusValid", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
+  expired: { labelKey: "login.statusExpired", className: "bg-red-500/15 text-red-700 dark:text-red-400" },
   unknown: { labelKey: "login.statusUnknown", className: "bg-muted text-muted-foreground" },
 };
 
@@ -59,10 +59,10 @@ export function LoginAccountPanel({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.02]"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-foreground/[0.02]"
         aria-expanded={open}
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-muted-foreground">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-foreground/[0.06] text-muted-foreground">
           <KeyRound className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
@@ -117,7 +117,7 @@ export function LoginAccountPanel({
           </div>
 
           {status === "expired" && (
-            <p className="flex items-start gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-400">
+            <p className="flex items-start gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-400">
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
               {t("login.expiredWarning")}
             </p>

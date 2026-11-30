@@ -37,7 +37,7 @@ export function ParallelismControl({
         <TooltipContent>{t("parallel.tooltip")}</TooltipContent>
       </Tooltip>
       {value > 2 ? (
-        <p className="flex items-center gap-1.5 text-xs text-amber-400">
+        <p className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-400">
           <TriangleAlert className="size-3.5" />
           {t("parallel.warning")}
         </p>

@@ -25,7 +25,7 @@ export function NetworkCard({
   return (
     <Link
       href={href}
-      className="glass group flex w-full items-center gap-4 rounded-2xl p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_-28px_rgba(0,0,0,0.85)]"
+      className="glass group flex w-full items-center gap-4 rounded-2xl p-5 text-left transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_-28px_var(--shadow-color)]"
     >
       <div
         className="grid size-14 shrink-0 place-items-center rounded-2xl text-white shadow-[0_8px_22px_-8px_rgba(0,0,0,0.7)]"

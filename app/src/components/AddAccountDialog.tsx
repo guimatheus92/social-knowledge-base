@@ -143,7 +143,7 @@ export function AddAccountDialog({
                       "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition",
                       active
                         ? "border-coral/60 bg-coral/10 text-foreground"
-                        : "border-border text-muted-foreground hover:bg-white/5",
+                        : "border-border text-muted-foreground hover:bg-foreground/5",
                       !n.available && "cursor-not-allowed opacity-50 hover:bg-transparent",
                     )}
                   >

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { VideoDetailDialog } from "@/components/library/VideoDetailDialog";
 import { api } from "@/lib/api";
 import { useT } from "@/i18n/I18nProvider";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function SearchPage() {
   const t = useT();
@@ -38,6 +39,7 @@ export default function SearchPage() {
           <h1 className="font-heading text-2xl font-semibold tracking-tight">{t("search.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("search.subtitle")}</p>
         </div>
+        <ThemeToggle className="ml-auto" />
       </header>
 
       <form

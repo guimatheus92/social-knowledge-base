@@ -51,7 +51,7 @@ export function DownloadProgress({ job }: { job: JobSnapshot | null }) {
         )}
       </div>
       {job.rateLimited && (
-        <span className="text-xs text-amber-400">⚠ {t("progress.rateLimited")}</span>
+        <span className="text-xs text-amber-800 dark:text-amber-400">⚠ {t("progress.rateLimited")}</span>
       )}
     </div>
   );

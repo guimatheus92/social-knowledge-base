@@ -21,6 +21,7 @@ import { DownloadByLinkDialog } from "@/components/DownloadByLinkDialog";
 import { AnalysisSettingsPanel } from "@/components/AnalysisSettingsPanel";
 import { DiskUsagePanel } from "@/components/DiskUsagePanel";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Hero } from "@/components/Hero";
 import { NETWORKS, networkMeta } from "@/lib/networks";
 import { useT } from "@/i18n/I18nProvider";
@@ -148,11 +149,12 @@ export default function DashboardPage() {
           </div>
           <div>
             <h1 className="font-heading text-2xl font-semibold tracking-tight">{t("app.title")}</h1>
-            <p className="text-sm text-muted-foreground">{t("app.subtitle")}</p>
+            <p className="text-sm text-pretty text-muted-foreground">{t("app.subtitle")}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <LanguageToggle />
+          <ThemeToggle />
           {hasAnyMedia ? (
             <Button variant="outline" nativeButton={false} render={<Link href="/gallery" />}>
               <Images />
@@ -219,7 +221,7 @@ export default function DashboardPage() {
           <BrandRule />
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-muted-foreground transition hover:bg-white/5 hover:text-foreground"
+            className="inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-muted-foreground transition hover:bg-foreground/5 hover:text-foreground"
           >
             <ChevronLeft className="size-6" />
             <span

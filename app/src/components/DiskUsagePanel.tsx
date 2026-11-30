@@ -59,7 +59,7 @@ export function DiskUsagePanel({ accounts }: { accounts: AccountSummary[] }) {
             {perAccount.map((a) => (
               <span
                 key={a.account}
-                className="inline-flex items-center gap-1.5 rounded-md bg-white/[0.04] px-2 py-1 text-xs"
+                className="inline-flex items-center gap-1.5 rounded-md bg-foreground/[0.04] px-2 py-1 text-xs"
               >
                 <span className="text-muted-foreground">@{a.account}</span>
                 <b className="font-mono font-medium text-foreground">{formatBytes(a.counts.bytesTotal)}</b>

@@ -331,6 +331,7 @@ export const messages = {
     "bulk.downloadStarted": "Download enfileirado para {n} perfis",
     "bulk.downloadFailed": "Falha ao iniciar: {accounts}",
     "lang.label": "Idioma",
+    "theme.label": "Tema claro/escuro",
   },
   en: {
     "app.title": "Social Knowledge Base",
@@ -658,6 +659,7 @@ export const messages = {
     "bulk.downloadStarted": "Queued downloads for {n} profiles",
     "bulk.downloadFailed": "Failed to start: {accounts}",
     "lang.label": "Language",
+    "theme.label": "Light/dark theme",
   },
 } satisfies Record<Locale, Record<string, string>>;
 

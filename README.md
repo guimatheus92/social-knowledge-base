@@ -27,7 +27,7 @@ The image bundles **Node 24 + Python + gallery-dl + yt-dlp + ffmpeg**; the app c
 cd app && npm install && npm run dev                        # → http://localhost:3000
 ```
 
-In the app: point to your `cookies.txt`, **add a profile** (or paste a **video link** → downloads just that one) and hit **Download** (live progress). Toggle PT/EN at the top. Once the profile shows **Done**, follow **[Using the app — step by step](#using-the-app--step-by-step)**.
+In the app: point to your `cookies.txt`, **add a profile** (or paste a **video link** → downloads just that one) and hit **Download** (live progress). Toggle PT/EN and light/dark at the top. Once the profile shows **Done**, follow **[Using the app — step by step](#using-the-app--step-by-step)**.
 
 ## How it works
 
@@ -91,8 +91,9 @@ npm run test                           # Vitest (engine/parsers)
 - **Single app** (no Python backend): Node calls `gallery-dl`/`yt-dlp`/`ffmpeg` via `child_process`. Runs as a **Node server** (`next dev`/`next start`, node runtime).
 - **What works:** add multiple profiles; **download a single video by link** (the owner profile is created automatically); choose media (image/video); **Play → live progress (SSE)** with size/time; native Windows folder picker; auto-detected cookies; **library** (thumbnail grid + search/filters/sort, opens in the system player) with **select-all, bulk delete, and "free up space"** — delete the video but keep the note as a readable **note-only** item, **re-downloadable** on demand; **per-profile categories + a category filter**; **note generation via Claude Code** (per video + per profile, language picker, live progress); **LLM reading config** (Whisper model/language/detail/OCR → written to `.mcp.json`); disk management; tooltips and confirmation on sensitive actions.
 - **Bilingual UI (PT/EN)** — language toggle at the top (lightweight i18n, no extra dependency).
+- **Light/dark theme** — sun/moon button at the top of every page. Starts dark and remembers your choice (no flash on reload).
 - **Multi-network:** profiles are grouped under their network, each with its own route (e.g. `/instagram`, which a profile's library returns to); a `SourceProvider` abstraction (Instagram + TikTok; YouTube via yt-dlp in progress) keeps the knowledge pipeline network-agnostic.
-- **Theme:** "Media Cinematic" (dark, glassy, coral→magenta→violet accent) — see [DESIGN.md](DESIGN.md).
+- **Theme:** "Media Cinematic" (dark by default + an opt-in light twin, glassy, coral→magenta→violet accent) — see [DESIGN.md](DESIGN.md).
 - **Manifest:** per-account **SQLite** in `manifests/<account>.db` (via `node:sqlite`) + a versionless JSON export `manifests/<account>.json`. Migration: `cd app && npx tsx src/server/migrate/importManifest.ts` (reconciles with the disk).
 
 ### Using the app — step by step

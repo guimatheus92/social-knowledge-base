@@ -94,7 +94,7 @@ export function SyncButton({
         </AlertDialogHeader>
 
         {onPeek && (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-white/[0.03] px-3 py-2.5 text-sm">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-foreground/[0.03] px-3 py-2.5 text-sm">
             <Button variant="outline" size="sm" onClick={doPeek} disabled={peeking}>
               {peeking ? <Loader2 className="animate-spin" /> : <Search />}
               {t("sync.checkNew")}
