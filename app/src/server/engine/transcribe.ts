@@ -122,6 +122,8 @@ export class TranscribeRunner {
         try {
           this.onFinished(account, failed, [...j.startIds].filter((id) => !left.has(id)));
         } catch (e) {
+          // Unsaved failures would be forgotten: say so instead of reporting a clean run.
+          status = "error";
           message = `could not record the result: ${(e as Error).message}`;
         }
       }

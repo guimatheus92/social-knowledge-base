@@ -99,6 +99,19 @@ describe("TranscribeRunner", () => {
     expect(recorded).toHaveBeenCalledWith("quick", ["c"], ["a", "b"]);
   });
 
+  it("a run whose result can't be saved is an error with the reason — not a silent done", async () => {
+    const locked = () => {
+      throw new Error("database is locked");
+    };
+    const r = new TranscribeRunner(node, pending(2), locked);
+    r.start("quick");
+    await settled(r, "quick");
+    expect(r.get("quick")).toMatchObject({
+      status: "error",
+      message: "could not record the result: database is locked",
+    });
+  });
+
   it("a stopped or failed run records nothing (it didn't go through every video)", async () => {
     const recorded = vi.fn();
     const r = new TranscribeRunner(node, pending(2), recorded);
