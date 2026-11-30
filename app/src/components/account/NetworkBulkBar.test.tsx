@@ -107,6 +107,11 @@ describe("Transcribe all", () => {
     expect(startTranscribe).toHaveBeenCalledWith("new");
   });
 
+  it("a profile with new videos is queued whole: the count includes its known failures (they're retried too)", () => {
+    renderBar([acc("mixed", 10, 5, { failed: 2 })]);
+    expect(screen.getByRole("button", { name: /(transcribe all|transcrever todos) \(5\)/i })).toBeTruthy();
+  });
+
   it("only known failures left → no bulk transcribe (Retry lives on the card)", () => {
     renderBar([acc("x", 2, 2, { failed: 2 })]);
     expect(transcribeAllBtn()).toBeNull();

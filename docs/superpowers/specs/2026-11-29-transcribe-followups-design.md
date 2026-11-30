@@ -13,8 +13,9 @@ No version bump. Full sweep (precedent, reading log, inventory) and execution ta
 ## Decisions (user)
 - Failures live in the **profile DB**: `item.transcribe_failed_at` (idempotent migration, like the `category` column).
 - When only known failures remain, ① reads **"✓ All transcribed · ⚠ N failed [Retry]"**; only ② is highlighted.
-- **"Transcribe all" stays clickable** while a profile runs and queues only profiles not running/queued (new work only;
-  known failures are retried from the card).
+- **"Transcribe all" stays clickable** while a profile runs and queues the profiles with new videos not running/queued.
+  A run takes all of a profile's untranscribed videos, so its known failures are retried too and the count includes
+  them; a profile with only known failures is retried from its card (decided on PR #17 review).
 - The transcripts listing is **cached by the folder's mtime**, and screens that don't show it don't compute it.
 
 ## Rule (supersedes the session-only rule of the 2026-11-28 spec)

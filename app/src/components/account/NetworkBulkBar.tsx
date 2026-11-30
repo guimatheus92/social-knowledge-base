@@ -51,10 +51,11 @@ export function NetworkBulkBar({
   });
   const canTranscribe = tHealth?.available ?? true;
   const inLine = (a: AccountSummary) => a.transcribe?.status === "running" || a.transcribe?.status === "queued";
-  // New work only: videos a finished run already failed on are retried from their card.
+  // Profiles with new videos; a run takes all of a profile's untranscribed videos, so its known
+  // failures are retried too and counted. Profiles with only known failures: Retry on their card.
   const newWork = (a: AccountSummary) => a.counts.untranscribedVideos - a.counts.transcribeFailedVideos;
   const toQueue = accounts.filter((a) => !inLine(a) && newWork(a) > 0);
-  const toQueueVideos = toQueue.reduce((n, a) => n + newWork(a), 0);
+  const toQueueVideos = toQueue.reduce((n, a) => n + a.counts.untranscribedVideos, 0);
   const transcribing = accounts.some(inLine);
   // ② waits for ① on every profile that still has notes to make.
   const notesBlocked = accounts.some(
