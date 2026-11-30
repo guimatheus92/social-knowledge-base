@@ -115,7 +115,7 @@ export function TranscribeControl({
     return (
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <Check className="size-3.5 text-emerald-400" />
+          <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
           {t("transcribe.allDone")}
         </span>
         {failedNote}
