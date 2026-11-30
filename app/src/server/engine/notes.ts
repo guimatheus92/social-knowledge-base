@@ -185,8 +185,8 @@ export function generateNote(
 /** Generates one note AND records it in the manifest (status=read + note_path). */
 // Note generations in flight, keyed account:postId. Pinned to globalThis so the
 // guard survives Next dev HMR. Stops the SAME note being generated twice when the
-// batch and the per-video button overlap — each run is minutes of Opus + a file
-// write to the same path.
+// batch and the per-video button overlap — each run is a full Claude session + a
+// file write to the same path.
 const notesGlobal = globalThis as typeof globalThis & { __skbNotesInFlight?: Set<string> };
 const inFlight = (notesGlobal.__skbNotesInFlight ??= new Set<string>());
 
@@ -209,7 +209,7 @@ interface NotesJob extends NotesJobStatus {
   abort: AbortController;
 }
 
-/** Sequential per-account note runner (one Claude session at a time). Singleton across HMR. */
+/** Per-account note runner: up to notesConcurrency() Claude sessions at once. Singleton across HMR. */
 class NotesRunner {
   private jobs = new Map<string, NotesJob>();
   /** A cross-account bulk run (accounts processed one at a time). */
