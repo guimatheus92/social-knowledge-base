@@ -353,7 +353,8 @@ function transcribedIds(account: string): Set<string> {
   let mtimeMs: number;
   try {
     mtimeMs = statSync(dir).mtimeMs;
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; // unreadable ≠ empty
     transcriptListing.delete(account); // no folder yet → nothing transcribed
     return new Set();
   }

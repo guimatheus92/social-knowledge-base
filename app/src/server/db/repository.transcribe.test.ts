@@ -11,7 +11,7 @@ const ROOT = vi.hoisted(() => {
 // Real fs, with readdirSync observable (to prove the transcripts listing is cached).
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
-  return { ...fs, readdirSync: vi.fn(fs.readdirSync) };
+  return { ...fs, readdirSync: vi.fn(fs.readdirSync), statSync: vi.fn(fs.statSync) };
 });
 
 import { mkdirSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -85,6 +85,13 @@ describe("pendingTranscriptionIds", () => {
     utimesSync(TDIR, tick, tick); // …and the new file landed in the same tick: the folder mtime didn't move
     expect(statSync(TDIR).mtimeMs).toBe(tick.getTime());
     expect(pendingTranscriptionIds(ACC)).not.toContain("f");
+  });
+
+  it("an unreadable transcripts folder is an error, not 'nothing transcribed' (only a missing one is)", () => {
+    vi.mocked(statSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error("EACCES: permission denied, stat"), { code: "EACCES" });
+    });
+    expect(() => pendingTranscriptionIds(ACC)).toThrow(/EACCES/);
   });
 });
 
