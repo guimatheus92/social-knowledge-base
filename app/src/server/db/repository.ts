@@ -183,6 +183,8 @@ export interface ItemInput {
   downloadedAt?: string | null;
   downloadMs?: number | null;
   error?: string | null;
+  /** A file was just downloaded for it: a new file is no longer a known transcription failure. */
+  freshFile?: boolean;
 }
 
 /**
@@ -209,7 +211,7 @@ export function upsertItem(account: string, it: ItemInput): void {
          downloaded_at=COALESCE(item.downloaded_at, excluded.downloaded_at),
          download_ms=COALESCE(excluded.download_ms, item.download_ms),
          error=excluded.error,
-         transcribe_failed_at=NULL,
+         transcribe_failed_at=CASE WHEN ? THEN NULL ELSE item.transcribe_failed_at END,
          status=CASE WHEN item.status IN ('read','reading') THEN item.status ELSE excluded.status END`,
     )
     .run(
@@ -227,6 +229,7 @@ export function upsertItem(account: string, it: ItemInput): void {
       it.downloadedAt ?? null,
       it.downloadMs ?? null,
       it.error ?? null,
+      it.freshFile ? 1 : 0,
     );
 }
 

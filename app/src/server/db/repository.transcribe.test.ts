@@ -111,7 +111,16 @@ describe("recorded transcription failures (survive a restart: they live in the m
     markTranscribeResult(ACC, ["g"], []);
     expect(getTranscriptionCounts(ACC)).toEqual({ untranscribedVideos: 2, transcribeFailedVideos: 1 }); // d (never failed) + g
 
-    video("g"); // re-downloaded (e.g. restored by link) → a new file deserves a new try
+    // re-downloaded (e.g. restored by link) → a new file deserves a new try
+    upsertItem(ACC, { postId: "g", mediaType: "video", origin: "reel", relPath: `downloads/${ACC}/reels/g.mp4`, status: "downloaded", freshFile: true });
     expect(getTranscriptionCounts(ACC)).toEqual({ untranscribedVideos: 2, transcribeFailedVideos: 0 });
+  });
+
+  it("re-recording an item without a new file (e.g. re-running the manifest import) keeps its mark", async () => {
+    const { markTranscribeResult } = await import("@/server/db/repository");
+    video("h");
+    markTranscribeResult(ACC, ["h"], []);
+    video("h"); // same item upserted again, no download
+    expect(getTranscriptionCounts(ACC).transcribeFailedVideos).toBe(1);
   });
 });

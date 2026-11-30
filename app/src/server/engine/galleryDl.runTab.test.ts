@@ -7,6 +7,7 @@ vi.mock("@/server/db/repository", () => ({ getAccount: () => null, upsertItem: v
 vi.mock("@/server/engine/thumbnails", () => ({ ensureThumb: vi.fn(), thumbPathFor: vi.fn() }));
 
 import { spawn } from "node:child_process";
+import { upsertItem } from "@/server/db/repository";
 import { runTab } from "@/server/engine/galleryDl";
 import type { JobEvent } from "@/server/engine/progress";
 
@@ -47,6 +48,17 @@ describe("runTab error accounting", () => {
     child.emit("close", null);
     expect((await done).errors).toBe(0);
     expect(spawnFailedLogged(events)).toBe(false);
+  });
+
+  it("a file gallery-dl actually downloaded is recorded as a fresh file (clears a known transcription failure)", async () => {
+    const { child, done } = start(new AbortController().signal);
+    child.stdout.write("/dl/a/reels/77.mp4\n");
+    child.stdout.write("# /dl/a/reels/78.mp4\n"); // already there → skipped, not re-recorded
+    child.stdout.end();
+    await new Promise((r) => setTimeout(r, 20));
+    child.emit("close", 0);
+    await done;
+    expect(vi.mocked(upsertItem).mock.calls.map((c) => [c[1].postId, c[1].freshFile])).toEqual([["77", true]]);
   });
 
   it("a real spawn failure is still an error", async () => {

@@ -325,6 +325,7 @@ export function runTab(o: TabRunOptions): Promise<TabRunResult> {
         status: "downloaded",
         downloadedAt: new Date(now).toISOString(),
         downloadMs: elapsedMs,
+        freshFile: true,
       });
       // Pre-generate the poster (background, capped) so the gallery is instant later.
       if (m.mediaType === "video") {
