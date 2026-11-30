@@ -6,6 +6,7 @@
  */
 import { join } from "node:path";
 import { resolveOwner, runTab, type TabRunResult } from "@/server/engine/galleryDl";
+import { runWithLimit } from "@/server/engine/pool";
 import { getProvider } from "@/server/providers";
 import * as repo from "@/server/db/repository";
 import { DOWNLOADS } from "@/server/paths";
@@ -41,19 +42,6 @@ interface JobState extends JobSnapshot {
 
 function clampParallelism(p: number | undefined): number {
   return Math.max(1, Math.min(MAX_PARALLELISM, p ?? 2));
-}
-
-async function runWithLimit<T>(items: T[], limit: number, signal: AbortSignal, fn: (t: T) => Promise<void>): Promise<void> {
-  const queue = [...items];
-  const worker = async (): Promise<void> => {
-    for (;;) {
-      if (signal.aborted) return;
-      const item = queue.shift();
-      if (item === undefined) return;
-      await fn(item);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker));
 }
 
 class JobManager {
