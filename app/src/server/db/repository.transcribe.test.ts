@@ -57,11 +57,11 @@ describe("pendingTranscriptionIds", () => {
 
   it("re-reads the transcripts folder only when it changes (5 s polls stay cheap)", () => {
     settle(); // the folder last changed a minute ago → a listing taken now can be trusted
-    pendingTranscriptionIds(ACC); // warm
+    pendingTranscriptionIds(ACC);
     const before = transcriptReads();
     pendingTranscriptionIds(ACC);
     getTranscriptionCounts(ACC);
-    expect(transcriptReads()).toBe(before); // unchanged folder → no listing
+    expect(transcriptReads()).toBe(before);
 
     writeFileSync(`${TDIR}/b.txt`, ""); // a video got transcribed → the folder changed
     expect(pendingTranscriptionIds(ACC)).toEqual(["c"]);
@@ -129,5 +129,14 @@ describe("recorded transcription failures (survive a restart: they live in the m
     markTranscribeResult(ACC, ["h"], []);
     video("h"); // same item upserted again, no download
     expect(getTranscriptionCounts(ACC).transcribeFailedVideos).toBe(1);
+  });
+
+  it("a recorded failure survives reopening the manifest (an app restart forgets everything in memory)", async () => {
+    const { markTranscribeResult } = await import("@/server/db/repository");
+    video("k");
+    const before = getTranscriptionCounts(ACC).transcribeFailedVideos;
+    markTranscribeResult(ACC, ["k"], []);
+    closeAll(); // every connection dropped, as on a restart
+    expect(getTranscriptionCounts(ACC).transcribeFailedVideos).toBe(before + 1);
   });
 });

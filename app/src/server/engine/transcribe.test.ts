@@ -46,7 +46,7 @@ describe("TranscribeRunner", () => {
     r.start("x");
     await settled(r, "x");
     expect(r.get("x")?.status).toBe("error");
-    expect(r.get("x")?.message).toBeTruthy();
+    expect(r.get("x")?.message).toMatch(/definitely-not-python-xyz.*ENOENT/);
   });
 
   it("runs one at a time (single GPU): the second waits queued, then runs", async () => {

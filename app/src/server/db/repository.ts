@@ -378,7 +378,10 @@ export function pendingTranscriptionIds(account: string): string[] {
   return rows.map((r) => r.post_id).filter((id) => !done.has(id));
 }
 
-/** Transcription counts — only for screens that show them (the profile card), not /disk or /stats. */
+/**
+ * Transcription counts. Lists the transcripts folder (cached by its mtime), so it stays out of the
+ * DB-only getCounts (/disk, /stats, deletion): used by the profile summary and the JSON export.
+ */
 export function getTranscriptionCounts(account: string): TranscriptionCounts {
   const done = transcribedIds(account);
   const rows = openDb(account)
